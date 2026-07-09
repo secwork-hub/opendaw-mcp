@@ -47,12 +47,13 @@ STEMS_DIR = "/mnt/c/Users/admin/Downloads"
 
 STEMS = [
     # (name, file_path, volume_db, panning, muted)
+    # Rebalanced: bass +3dB, guitars +2dB, vocal_2 -1dB (was too hot at -0.1dB peak)
     ("anchor",  f"{STEMS_DIR}/Last Light of Summer(1).wav",                   -6.0,  0.0,  True),
     ("vocal_1", f"{STEMS_DIR}/Last Light of Summer (Lead Vocal)(2).wav",       -2.0, -0.3, False),
-    ("vocal_2", f"{STEMS_DIR}/Last Light of Summer (Lead Vocal)(3).wav",       -3.0,  0.3, False),
-    ("guitar_1",f"{STEMS_DIR}/Last Light of Summer (Guitar)(1).wav",           -5.0, -0.9, False),
-    ("guitar_2",f"{STEMS_DIR}/Last Light of Summer (Guitar)(2).wav",           -5.0,  0.9, False),
-    ("bass",    f"{STEMS_DIR}/Last Light of Summer (Bass)(1).wav",             -3.0,  0.0, False),
+    ("vocal_2", f"{STEMS_DIR}/Last Light of Summer (Lead Vocal)(3).wav",       -4.0,  0.3, False),
+    ("guitar_1",f"{STEMS_DIR}/Last Light of Summer (Guitar)(1).wav",           -3.0, -0.9, False),
+    ("guitar_2",f"{STEMS_DIR}/Last Light of Summer (Guitar)(2).wav",           -3.0,  0.9, False),
+    ("bass",    f"{STEMS_DIR}/Last Light of Summer (Bass)(1).wav",              0.0,  0.0, False),
     ("drums",   f"{STEMS_DIR}/Last Light of Summer (Drum Kit)(1).wav",         -4.0,  0.0, False),
 ]
 
@@ -79,6 +80,7 @@ MASTERING = [
 
 OUTPUT_NAME = "last_light_of_summer"
 OUTPUT_DESKTOP = True  # copy to Windows Desktop after render
+FAST_SECONDS = 0  # 0 = full render, >0 = trim output to first N seconds (for quick iteration)
 # === END EDIT SECTION ===
 
 
@@ -92,12 +94,59 @@ def _parse(r):
     return r
 
 
+def preflight_check_werkstatt():
+    """Validate all Werkstatt scripts referenced in EFFECTS before render."""
+    scripts_dir = os.path.join(os.path.dirname(__file__), "scripts")
+    checked = set()
+    for _, etype, params in EFFECTS:
+        if etype == "Werkstatt" and "__script__" in params:
+            script_name = params["__script__"]
+            matches = [f for f in os.listdir(scripts_dir) if script_name in f and f.endswith(".js")]
+            for m in matches:
+                if m not in checked:
+                    checked.add(m)
+                    path = os.path.join(scripts_dir, m)
+                    import re
+                    NUM = r'[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?'
+                    VALID = re.compile(rf'^//\s*@param\s+(\w+)\s+({NUM})\s+({NUM})\s+({NUM})(?:\s+(\w+))?(?:\s+(.+))?$')
+                    with open(path) as f:
+                        lines = f.readlines()
+                    in_header = False
+                    errors = []
+                    for i, line in enumerate(lines, 1):
+                        line = line.rstrip("\n")
+                        if "@werkstatt" in line or "@apparat" in line:
+                            in_header = True
+                            continue
+                        if not in_header: continue
+                        if line.strip() and not line.strip().startswith("//"): break
+                        if "@param" not in line: continue
+                        if not VALID.match(line):
+                            errors.append(f"    line {i}: {line.strip()}")
+                    if errors:
+                        print(f"  ⛔ {m}: malformed @param:")
+                        for e in errors:
+                            print(e)
+                        print(f"  Run: venv/bin/python autofix_params.py --check {script_name}")
+                        return False
+    return True
+
+
 async def main():
     print("Starting bridge...")
     bridge = HeadlessDawBridge()
     bridge.daw_url = "http://[::1]:5174"
     await bridge.start()
     print("Bridge ready.\n")
+
+    # Step 0: Pre-flight validation of Werkstatt scripts
+    if EFFECTS:
+        print("=== Step 0: Pre-flight Werkstatt validation ===")
+        if not preflight_check_werkstatt():
+            print("  Fix malformed scripts before rendering. Aborting.")
+            await bridge.stop()
+            sys.exit(1)
+        print("  All Werkstatt scripts valid ✅\n")
 
     # Step 1: Load stems
     print(f"=== Step 1: Load {len(STEMS)} stems ===")
@@ -197,9 +246,36 @@ async def main():
     if render_d and render_d.get("success"):
         dur = render_d.get("samples", 0) / render_d.get("sample_rate", 48000)
         size_mb = render_d.get("size", 0) / 1048576
+        max_sample = render_d.get("max_sample", 0)
+        has_audio = render_d.get("has_audio", False)
         print(f"  ✅ Duration: {dur:.1f}s, Size: {size_mb:.1f}MB")
-        print(f"  Has audio: {render_d.get('has_audio')}, Max sample: {render_d.get('max_sample', 0):.4f}")
+        print(f"  Has audio: {has_audio}, Max sample: {max_sample:.4f}")
+
+        # ─── FAST RENDER TRIM ───────────────────────────────────
         filepath = render_d.get("filepath", "")
+        if filepath and FAST_SECONDS > 0:
+            from scipy.io import wavfile as _wav
+            import numpy as _np
+            _sr, _data = _wav.read(filepath)
+            if _data.dtype == _np.int16: _data = _data.astype(_np.float32) / 32768.0
+            elif _data.dtype != _np.float32: _data = _data.astype(_np.float32)
+            _cut = int(FAST_SECONDS * _sr)
+            if _data.shape[0] > _cut:
+                _data = _data[:_cut]
+                _wav.write(filepath, _sr, _data)
+                print(f"  ✂️ Trimmed to first {FAST_SECONDS}s ({_cut} samples)")
+                render_d["max_sample"] = float(_np.max(_np.abs(_data))) if _data.size > 0 else 0.0
+                render_d["has_audio"] = bool(_np.max(_np.abs(_data)) > 0.001) if _data.size > 0 else False
+                max_sample = render_d["max_sample"]
+                has_audio = render_d["has_audio"]
+
+        # ─── SILENT RENDER GUARD ───────────────────────────────
+        if not has_audio or max_sample < 0.001:
+            print(f"\n  ⛔ SILENT RENDER DETECTED — max_sample={max_sample:.6f}")
+            print(f"  Broken effect on signal chain. Output NOT copied to Desktop.")
+            await bridge.stop()
+            sys.exit(1)
+
         if filepath:
             print(f"  File: {filepath}")
             if OUTPUT_DESKTOP:
