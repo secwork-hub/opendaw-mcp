@@ -1,0 +1,81 @@
+name: remote-edit
+
+# server.py is 2.8 MB. That is past GitHub's 384 KB code-search indexing limit
+# and past what the contents API will return or accept, so a contributor
+# without a checkout can neither read a specific line of it nor change a single
+# character. #15 fixes that by splitting the module up; until then this
+# workflow lends the work a checkout.
+#
+# Push a spec under codemods/pending/ on a codemod/** branch. This job applies
+# it, commits the result back to the branch, and leaves the report in
+# codemods/reports/ -- which is the channel that makes the monolith readable
+# from outside -- plus a copy of the log on the pull request, if one is open.
+#
+# Commits pushed with GITHUB_TOKEN do not start new workflow runs, so the
+# commit made here cannot retrigger this workflow.
+
+on:
+  push:
+    branches: ["codemod/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: remote-edit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  codemod:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Apply pending specs
+        shell: bash
+        run: |
+          # Without pipefail the step's exit status would be tee's, not python's.
+          set -eo pipefail
+          python scripts/remote_edit.py apply | tee /tmp/codemod.log
+
+      - name: Commit the result
+        shell: bash
+        run: |
+          set -eo pipefail
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "Nothing changed -- no pending specs."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore(codemod): apply pending specs"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Post the log to the pull request
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eo pipefail
+          number="$(gh pr list --head "${GITHUB_REF_NAME}" --state open --json number --jq '.[0].number // empty')"
+          if [ -z "${number}" ]; then
+            echo "No open pull request for ${GITHUB_REF_NAME}; the report is in codemods/reports/."
+            exit 0
+          fi
+          {
+            printf '**codemod run** on `%s` at `%s`.\n\n' "${GITHUB_REF_NAME}" "${GITHUB_SHA}"
+            printf 'Reports are committed under `codemods/reports/`.\n\n'
+            printf '<details><summary>scripts/remote_edit.py output</summary>\n\n```\n'
+            tail -c 40000 /tmp/codemod.log 2>/dev/null || printf '(no output captured)\n'
+            printf '\n```\n\n</details>\n'
+          } > /tmp/comment.md
+          gh pr comment "${number}" --body-file /tmp/comment.md

@@ -1,0 +1,34 @@
+{
+  "description": "Read the one function that nobody outside a checkout can read, and inventory every .adapters() call site around it, before proposing an edit for #63. Report only -- this spec changes nothing. The retracted root cause in #44 came from reasoning about code that had not been read; this is the cheap way to avoid repeating that.",
+  "issue": 63,
+  "actions": [
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": "async def mcp_opendaw_get_full_project_state",
+      "context": 110,
+      "limit": 2
+    },
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": ".audioEffects.adapters()",
+      "context": 8,
+      "limit": 20
+    },
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": ".midiEffects.adapters()",
+      "context": 8,
+      "limit": 20
+    },
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": ".adapters()",
+      "context": 0,
+      "limit": 120
+    }
+  ]
+}
