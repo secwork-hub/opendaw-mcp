@@ -1,0 +1,55 @@
+{
+  "description": "Fix the ten call sites that treat au.audioEffects and au.midiEffects as collections. Both are Option<IndexedBoxAdapterCollection<...>> in the installed @opendaw/studio-adapters 0.1.4 and in upstream main, so .adapters() does not exist on them, and the .collection.adapters() first proposed in #63 would have failed the same way. Option in @opendaw/lib-std exposes isEmpty(), nonEmpty() and unwrap(), so unwrap behind a guard: an audio unit may legitimately have no effect host (audioEffectsField() is itself an Option, and the output unit has none) and get_full_project_state maps over every unit, so a bare unwrap() would only trade a TypeError for an empty-Option panic. The guarded form is the idiom server.py already uses for region collections and instrument inputs. The trailing report actions run against the edited buffer, so they double as assertions: the first two must come back with zero matches.",
+  "issue": 63,
+  "actions": [
+    {
+      "type": "replace",
+      "path": "server.py",
+      "find": "au.audioEffects.adapters()",
+      "replace": "(au.audioEffects.nonEmpty() ? au.audioEffects.unwrap().adapters() : [])",
+      "expect_count": 7
+    },
+    {
+      "type": "replace",
+      "path": "server.py",
+      "find": "aus[i].audioEffects.adapters()",
+      "replace": "(aus[i].audioEffects.nonEmpty() ? aus[i].audioEffects.unwrap().adapters() : [])",
+      "expect_count": 1
+    },
+    {
+      "type": "replace",
+      "path": "server.py",
+      "find": "au.midiEffects.adapters()",
+      "replace": "(au.midiEffects.nonEmpty() ? au.midiEffects.unwrap().adapters() : [])",
+      "expect_count": 2
+    },
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": ".audioEffects.adapters()",
+      "context": 0,
+      "limit": 10
+    },
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": ".midiEffects.adapters()",
+      "context": 0,
+      "limit": 10
+    },
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": "unwrap().adapters()",
+      "context": 2,
+      "limit": 12
+    },
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": "chain.adapters()",
+      "context": 14,
+      "limit": 4
+    }
+  ]
+}

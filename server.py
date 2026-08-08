@@ -10530,8 +10530,8 @@ async def mcp_opendaw_get_full_project_state() -> str:
             units: aus.map(au => {
                 const np = au.namedParameter;
                 const tracks = au.tracks.collection.adapters();
-                const fxAdapters = au.audioEffects.adapters();
-                const midiFxAdapters = au.midiEffects.adapters();
+                const fxAdapters = (au.audioEffects.nonEmpty() ? au.audioEffects.unwrap().adapters() : []);
+                const midiFxAdapters = (au.midiEffects.nonEmpty() ? au.midiEffects.unwrap().adapters() : []);
                 return {
                     index: au.indexField.getValue(),
                     label: au.label,
@@ -11456,7 +11456,7 @@ async def mcp_opendaw_set_device_label(unit_index: int, effect_index: int, label
         try {{
             const au = h.au({unit_index});
             const chain = {str(is_midi_effect).lower()} ? au.midiEffects : au.audioEffects;
-            const adapters = chain.adapters();
+            const adapters = chain.nonEmpty() ? chain.unwrap().adapters() : [];
             if ({effect_index} >= adapters.length) return {{error: "No effect at {effect_index}"}};
             const device = adapters[{effect_index}];
             h.modify(() => {{
@@ -11488,7 +11488,7 @@ async def mcp_opendaw_get_device_chain_detail(unit_index: int) -> str:
         try {{
             const au = h.auBox({unit_index});
             const audioFx = h.effectBoxes(au);
-            const midiFx = au.midiEffects.adapters();
+            const midiFx = (au.midiEffects.nonEmpty() ? au.midiEffects.unwrap().adapters() : []);
             const input = au.input.adapter();
             const instrument = input.isEmpty() ? null : {{
                 label: input.unwrap().labelField.getValue(),
@@ -12509,7 +12509,7 @@ async def mcp_opendaw_list_modular_devices() -> str:
             const aus = h.allAUs();
             const modulars = [];
             for (let i = 0; i < aus.length; i++) {
-                const effects = aus[i].audioEffects.adapters();
+                const effects = (aus[i].audioEffects.nonEmpty() ? aus[i].audioEffects.unwrap().adapters() : []);
                 for (let j = 0; j < effects.length; j++) {
                     if (effects[j].box instanceof window.DAW_ModularDeviceBox) {
                         const modAdapter = effects[j];
@@ -12547,7 +12547,7 @@ async def mcp_opendaw_list_modular_modules(au_index: int, effect_index: int) -> 
         try {{
             const au = h.allAUs()[{au_index}];
             if (!au) return {{error: "No AU at index {au_index}"}};
-            const effects = au.audioEffects.adapters();
+            const effects = (au.audioEffects.nonEmpty() ? au.audioEffects.unwrap().adapters() : []);
             const modDev = effects[{effect_index}];
             if (!modDev || !(modDev.box instanceof window.DAW_ModularDeviceBox))
                 return {{error: "No Modular device at effect {effect_index}"}};
@@ -12606,7 +12606,7 @@ async def mcp_opendaw_list_modular_connections(au_index: int, effect_index: int)
         try {{
             const au = h.allAUs()[{au_index}];
             if (!au) return {{error: "No AU at index {au_index}"}};
-            const effects = au.audioEffects.adapters();
+            const effects = (au.audioEffects.nonEmpty() ? au.audioEffects.unwrap().adapters() : []);
             const modDev = effects[{effect_index}];
             if (!modDev || !(modDev.box instanceof window.DAW_ModularDeviceBox))
                 return {{error: "No Modular device at effect {effect_index}"}};
@@ -12662,7 +12662,7 @@ async def mcp_opendaw_add_modular_module(au_index: int, effect_index: int, modul
         try {{
             const au = h.allAUs()[{au_index}];
             if (!au) return {{error: "No AU at index {au_index}"}};
-            const effects = au.audioEffects.adapters();
+            const effects = (au.audioEffects.nonEmpty() ? au.audioEffects.unwrap().adapters() : []);
             const modDev = effects[{effect_index}];
             if (!modDev || !(modDev.box instanceof window.DAW_ModularDeviceBox))
                 return {{error: "No Modular device at effect {effect_index}"}};
@@ -12716,7 +12716,7 @@ async def mcp_opendaw_connect_modular_modules(au_index: int, effect_index: int, 
         try {{
             const au = h.allAUs()[{au_index}];
             if (!au) return {{error: "No AU at index {au_index}"}};
-            const effects = au.audioEffects.adapters();
+            const effects = (au.audioEffects.nonEmpty() ? au.audioEffects.unwrap().adapters() : []);
             const modDev = effects[{effect_index}];
             if (!modDev || !(modDev.box instanceof window.DAW_ModularDeviceBox))
                 return {{error: "No Modular device at effect {effect_index}"}};
@@ -12768,7 +12768,7 @@ async def mcp_opendaw_set_modular_module_param(au_index: int, effect_index: int,
         try {{
             const au = h.allAUs()[{au_index}];
             if (!au) return {{error: "No AU at index {au_index}"}};
-            const effects = au.audioEffects.adapters();
+            const effects = (au.audioEffects.nonEmpty() ? au.audioEffects.unwrap().adapters() : []);
             const modDev = effects[{effect_index}];
             if (!modDev || !(modDev.box instanceof window.DAW_ModularDeviceBox))
                 return {{error: "No Modular device at effect {effect_index}"}};
@@ -12839,7 +12839,7 @@ async def mcp_opendaw_remove_modular_module(au_index: int, effect_index: int, mo
         try {{
             const au = h.allAUs()[{au_index}];
             if (!au) return {{error: "No AU at index {au_index}"}};
-            const effects = au.audioEffects.adapters();
+            const effects = (au.audioEffects.nonEmpty() ? au.audioEffects.unwrap().adapters() : []);
             const modDev = effects[{effect_index}];
             if (!modDev || !(modDev.box instanceof window.DAW_ModularDeviceBox))
                 return {{error: "No Modular device at effect {effect_index}"}};

@@ -1,0 +1,27 @@
+{
+  "description": "The eleventh broken site, found by the verification report of spec 0002 rather than by the original inventory. rename_device assigns `const chain = <bool> ? au.midiEffects : au.audioEffects`, so chain is an Option<IndexedBoxAdapterCollection<...>> like both of its arms, and chain.adapters() fails identically to the other ten sites. A grep for .audioEffects.adapters() could not have found this one, because the property access and the call are on separate lines behind a local alias. Same guarded unwrap as 0002. The report actions run against the edited buffer and double as assertions: chain.adapters() must come back with zero matches, and the full .adapters() inventory is recorded for the pull request.",
+  "issue": 63,
+  "actions": [
+    {
+      "type": "replace",
+      "path": "server.py",
+      "find": "const adapters = chain.adapters();",
+      "replace": "const adapters = chain.nonEmpty() ? chain.unwrap().adapters() : [];",
+      "expect_count": 1
+    },
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": "chain.adapters()",
+      "context": 0,
+      "limit": 4
+    },
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": ".adapters()",
+      "context": 0,
+      "limit": 130
+    }
+  ]
+}
