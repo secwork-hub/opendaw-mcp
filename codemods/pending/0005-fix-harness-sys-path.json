@@ -1,0 +1,62 @@
+{
+  "description": "Fix #66: the three post-smoke harnesses die on `from server import OpendawServer` because scripts/ is sys.path[0] rather than the repo root. Also point golden_render.py at the tests/golden/ directory its own docstring documents.",
+  "issue": "#66",
+  "actions": [
+    {
+      "type": "replace",
+      "path": "scripts/bench_bridge.py",
+      "find": "import statistics\nimport sys\nimport time\n",
+      "replace": "import statistics\nimport sys\nimport time\n\n# Invoked as `python scripts/bench_bridge.py`, so sys.path[0] is scripts/, not the\n# repo root, and `from server import OpendawServer` in main() raised\n# ModuleNotFoundError on every run this benchmark has ever had. The step piped\n# stdout through `tee` without restoring PIPESTATUS, so the job reported success\n# while the benchmark produced nothing at all. See issue #66.\n_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\nif _REPO_ROOT not in sys.path:\n    sys.path.insert(0, _REPO_ROOT)\n",
+      "expect_count": 1
+    },
+    {
+      "type": "replace",
+      "path": "scripts/eval_harness.py",
+      "find": "import math\nimport os\nimport sys\nimport time\n",
+      "replace": "import math\nimport os\nimport sys\nimport time\n\n# Same defect as scripts/bench_bridge.py: sys.path[0] is scripts/, so\n# `from server import OpendawServer` in run_scenarios() raised\n# ModuleNotFoundError on every run. All seven scenarios have never executed.\n# See issue #66.\n_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\nif _REPO_ROOT not in sys.path:\n    sys.path.insert(0, _REPO_ROOT)\n",
+      "expect_count": 1
+    },
+    {
+      "type": "replace",
+      "path": "scripts/golden_render.py",
+      "find": "import sys\nfrom pathlib import Path\n",
+      "replace": "import sys\nfrom pathlib import Path\n\n# Same defect as scripts/bench_bridge.py: sys.path[0] is scripts/, so\n# `from server import OpendawServer` in run_golden_check() raised\n# ModuleNotFoundError on every run. No golden fingerprint has ever been written.\n# See issue #66.\n_REPO_ROOT = Path(__file__).resolve().parent.parent\nif str(_REPO_ROOT) not in sys.path:\n    sys.path.insert(0, str(_REPO_ROOT))\n",
+      "expect_count": 1
+    },
+    {
+      "type": "replace",
+      "path": "scripts/golden_render.py",
+      "find": "GOLDEN_DIR = Path(__file__).parent / \"golden\"",
+      "replace": "# The docstring above documents tests/golden/render_golden.json, but\n# Path(__file__).parent is scripts/, so this resolved to scripts/golden/. The\n# mismatch went unnoticed because the script never reached the write.\nGOLDEN_DIR = _REPO_ROOT / \"tests\" / \"golden\"",
+      "expect_count": 1
+    },
+    {
+      "type": "report",
+      "path": "scripts/bench_bridge.py",
+      "pattern": "_REPO_ROOT",
+      "context": 2,
+      "limit": 20
+    },
+    {
+      "type": "report",
+      "path": "scripts/eval_harness.py",
+      "pattern": "_REPO_ROOT",
+      "context": 2,
+      "limit": 20
+    },
+    {
+      "type": "report",
+      "path": "scripts/golden_render.py",
+      "pattern": "_REPO_ROOT",
+      "context": 2,
+      "limit": 20
+    },
+    {
+      "type": "report",
+      "path": "scripts/golden_render.py",
+      "pattern": "GOLDEN_",
+      "context": 1,
+      "limit": 30
+    }
+  ]
+}
