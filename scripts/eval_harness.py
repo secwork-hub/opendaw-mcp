@@ -27,6 +27,14 @@ import os
 import sys
 import time
 
+# Same defect as scripts/bench_bridge.py: sys.path[0] is scripts/, so
+# `from server import OpendawServer` in run_scenarios() raised
+# ModuleNotFoundError on every run. All seven scenarios have never executed.
+# See issue #66.
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
 OPENDAW_URL = os.environ.get("OPENDAW_URL", "https://localhost:5174")
 EXPORT_DIR = os.environ.get("OPENDAW_EXPORT_DIR", "/tmp/exports")
 

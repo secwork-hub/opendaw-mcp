@@ -20,6 +20,15 @@ import statistics
 import sys
 import time
 
+# Invoked as `python scripts/bench_bridge.py`, so sys.path[0] is scripts/, not the
+# repo root, and `from server import OpendawServer` in main() raised
+# ModuleNotFoundError on every run this benchmark has ever had. The step piped
+# stdout through `tee` without restoring PIPESTATUS, so the job reported success
+# while the benchmark produced nothing at all. See issue #66.
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
 OPENDAW_URL = os.environ.get("OPENDAW_URL", "https://localhost:5174")
 ITERATIONS = int(os.environ.get("BENCH_ITERATIONS", "5"))
 

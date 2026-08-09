@@ -14,7 +14,18 @@ import os
 import sys
 from pathlib import Path
 
-GOLDEN_DIR = Path(__file__).parent / "golden"
+# Same defect as scripts/bench_bridge.py: sys.path[0] is scripts/, so
+# `from server import OpendawServer` in run_golden_check() raised
+# ModuleNotFoundError on every run. No golden fingerprint has ever been written.
+# See issue #66.
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+# The docstring above documents tests/golden/render_golden.json, but
+# Path(__file__).parent is scripts/, so this resolved to scripts/golden/. The
+# mismatch went unnoticed because the script never reached the write.
+GOLDEN_DIR = _REPO_ROOT / "tests" / "golden"
 GOLDEN_FILE = GOLDEN_DIR / "render_golden.json"
 
 
