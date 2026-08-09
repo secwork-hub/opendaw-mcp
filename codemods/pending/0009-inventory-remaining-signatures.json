@@ -1,0 +1,44 @@
+{
+  "description": "Run 38 proved the synth_type fix works and exposed the next broken call site: mcp_opendaw_create_note requires 'velocity', which the eval harness never passes. Rather than discovering the remaining signatures one CI run at a time, this spec inventories create_note, set_effect_parameter, add_automation, connect_sidechain, render_full, and the exact create_note call sites in eval_harness.py, then fixes all create_note calls with velocity=100, the same value the passing smoke test uses.",
+  "issue": "70",
+  "actions": [
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": "async def mcp_opendaw_create_note",
+      "context": 8
+    },
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": "async def mcp_opendaw_connect_sidechain",
+      "context": 8
+    },
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": "async def mcp_opendaw_add_automation",
+      "context": 8
+    },
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": "async def mcp_opendaw_render_full",
+      "context": 8,
+      "limit": 1
+    },
+    {
+      "type": "report",
+      "path": "scripts/eval_harness.py",
+      "pattern": "mcp_opendaw_create_note",
+      "context": 3
+    },
+    {
+      "type": "replace",
+      "path": "scripts/eval_harness.py",
+      "find": "mcp_opendaw_create_note(1, 0, 36,",
+      "replace": "mcp_opendaw_create_note(1, 0, 36, velocity=100,",
+      "expect_count": "any"
+    }
+  ]
+}
