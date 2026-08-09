@@ -148,6 +148,26 @@ async def main():
         json.dump(output, f, indent=2)
     print(f"\nResults saved to {out_path}", file=sys.stderr)
 
+    # A benchmark that measured nothing must not report success. p50_ms is None
+    # only when every iteration raised or returned an error, and a p95 below p50
+    # is arithmetically impossible on a sorted sample, so it means the index
+    # calculation regressed again. Both are hard failures, checked after the
+    # artifact is written so the JSON is still available for diagnosis.
+    dead = [r['operation'] for r in results if r.get('p50_ms') is None]
+    inverted = [
+        r['operation']
+        for r in results
+        if r.get('p50_ms') is not None
+        and r.get('p95_ms') is not None
+        and r['p95_ms'] < r['p50_ms']
+    ]
+    if dead:
+        print('FAIL: no successful iterations for: ' + ', '.join(dead), file=sys.stderr)
+    if inverted:
+        print('FAIL: p95 below p50 for: ' + ', '.join(inverted), file=sys.stderr)
+    if dead or inverted:
+        sys.exit(1)
+
 
 if __name__ == "__main__":
     asyncio.run(main())
