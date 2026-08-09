@@ -1,0 +1,48 @@
+{
+  "description": "Report-only: capture the exact signatures of the tools that the eval harness and the latency benchmark call, so that the fix for the failures newly made visible by #66 is written from the source rather than from guesses.",
+  "issue": "66",
+  "actions": [
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": "def mcp_opendaw_create_synth_track",
+      "context": 10
+    },
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": "def mcp_opendaw_set_effect_parameter",
+      "context": 10
+    },
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": "def mcp_opendaw_add_automation",
+      "context": 10
+    },
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": "def mcp_opendaw_connect_sidechain",
+      "context": 10
+    },
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": "def mcp_opendaw_render_full",
+      "context": 10
+    },
+    {
+      "type": "report",
+      "path": "scripts/eval_harness.py",
+      "pattern": "create_synth_track",
+      "context": 0
+    },
+    {
+      "type": "report",
+      "path": "scripts/eval_harness.py",
+      "pattern": "add_effect",
+      "context": 0
+    }
+  ]
+}
