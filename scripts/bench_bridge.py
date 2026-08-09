@@ -66,7 +66,7 @@ async def bench_operation(name: str, coro_factory, iterations: int = ITERATIONS)
 
     latencies_sorted = sorted(latencies)
     p50 = statistics.median(latencies)
-    p95_idx = int(len(latencies_sorted) * 0.95) - 1
+    p95_idx = int(0.95 * (len(latencies_sorted) - 1) + 0.5)
     p95 = latencies_sorted[max(p95_idx, 0)]
 
     return {
@@ -107,7 +107,7 @@ async def main():
         # Benchmark: create_synth_track (create)
         created_units = []
         async def _create_synth():
-            r = await server.mcp_opendaw_create_synth_track("BenchSynth")
+            r = await server.mcp_opendaw_create_synth_track("BenchSynth", "Vaporisateur")
             d = json.loads(r)
             if "unit_index" in d:
                 created_units.append(d["unit_index"])

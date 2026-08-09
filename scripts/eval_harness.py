@@ -103,7 +103,7 @@ async def run_scenarios():
         # === Scenario 1: Techno loop 128 BPM ===
         async def techno():
             await server.mcp_opendaw_set_bpm(128)
-            await server.mcp_opendaw_create_synth_track("TechnoKick")
+            await server.mcp_opendaw_create_synth_track("TechnoKick", "Vaporisateur")
             for beat in range(0, 4):
                 await server.mcp_opendaw_create_note(
                     unit_index=1, track_index=0, pitch=36,
@@ -123,7 +123,7 @@ async def run_scenarios():
         # === Scenario 2: DnB break 170 BPM ===
         async def dnb():
             await server.mcp_opendaw_set_bpm(170)
-            await server.mcp_opendaw_create_synth_track("DnBBreak")
+            await server.mcp_opendaw_create_synth_track("DnBBreak", "Vaporisateur")
             kicks = [0, 2.5]
             snares = [1, 3]
             for b in kicks:
@@ -144,7 +144,7 @@ async def run_scenarios():
         # === Scenario 3: Ambient pad ===
         async def ambient():
             await server.mcp_opendaw_set_bpm(70)
-            await server.mcp_opendaw_create_synth_track("AmbientPad")
+            await server.mcp_opendaw_create_synth_track("AmbientPad", "Vaporisateur")
             for pitch in [60, 64, 67]:
                 await server.mcp_opendaw_create_note(1, 0, pitch, 0.0, 8.0)
             r = await server.mcp_opendaw_render_full("eval_ambient.wav", 44100)
@@ -162,7 +162,7 @@ async def run_scenarios():
         async def lufs_scenario():
             # render at moderate volume
             await server.mcp_opendaw_set_bpm(120)
-            await server.mcp_opendaw_create_synth_track("LufsTest")
+            await server.mcp_opendaw_create_synth_track("LufsTest", "Vaporisateur")
             for beat in range(0, 8):
                 await server.mcp_opendaw_create_note(
                     1, 0, 36, float(beat), 0.5,
@@ -198,8 +198,8 @@ async def run_scenarios():
         async def sidechain():
             # create kick track (unit 1) and bass track (unit 2)
             await server.mcp_opendaw_set_bpm(128)
-            await server.mcp_opendaw_create_synth_track("KickSC")
-            await server.mcp_opendaw_create_synth_track("BassSC")
+            await server.mcp_opendaw_create_synth_track("KickSC", "Vaporisateur")
+            await server.mcp_opendaw_create_synth_track("BassSC", "Vaporisateur")
 
             # kick on every beat
             for beat in range(0, 4):
@@ -254,13 +254,13 @@ async def run_scenarios():
         # === Scenario 6: Stereo width ===
         async def stereo_scenario():
             await server.mcp_opendaw_set_bpm(110)
-            await server.mcp_opendaw_create_synth_track("Lead")
-            await server.mcp_opendaw_create_synth_track("Counter")
+            await server.mcp_opendaw_create_synth_track("Lead", "Vaporisateur")
+            await server.mcp_opendaw_create_synth_track("Counter", "Vaporisateur")
             # lead: panned center
             await server.mcp_opendaw_create_note(1, 0, 60, 0.0, 4.0)
             # counter: panned right
             await server.mcp_opendaw_create_note(2, 0, 64, 0.0, 4.0)
-            await server.mcp_opendaw_add_effect(2, "Stereo")
+            await server.mcp_opendaw_add_effect(2, "StereoTool")
             await server.mcp_opendaw_set_effect_parameter(2, 0, "width", 0.8)
             r = await server.mcp_opendaw_render_full("eval_stereo.wav", 44100)
             return json.loads(r)
@@ -276,10 +276,10 @@ async def run_scenarios():
         # === Scenario 7: Multi-effect chain ===
         async def fx_chain_scenario():
             await server.mcp_opendaw_set_bpm(128)
-            await server.mcp_opendaw_create_synth_track("FxChain")
+            await server.mcp_opendaw_create_synth_track("FxChain", "Vaporisateur")
             await server.mcp_opendaw_create_note(1, 0, 48, 0.0, 2.0)
             # chain: distortion → filter → delay → reverb
-            await server.mcp_opendaw_add_effect(1, "Distortion")
+            await server.mcp_opendaw_add_effect(1, "Waveshaper")
             await server.mcp_opendaw_set_effect_parameter(1, 0, "drive", 0.5)
             await server.mcp_opendaw_add_effect(1, "Filter")
             await server.mcp_opendaw_set_effect_parameter(1, 1, "cutoff", 0.6)
