@@ -1,0 +1,39 @@
+{
+  "description": "Close the second half of #71. The benchmark currently exits 0 even when an operation failed every single iteration -- run 31 reported errors 5/5 for both create_synth_track and create_note and still went green. Two conditions now fail the script after the artifact is written, so the JSON is still uploaded for diagnosis: an operation with p50_ms None had zero successful iterations, and a p95 below p50 means the percentile arithmetic regressed. Single quotes are used inside the added block only to keep the codemod payload free of escaped quotes; ruff does not lint scripts/. The trailing reports gather the eval harness tail, which still exits 0 regardless of score, and the parameter surface of Revamp and Tidal, needed to replace the non-existent 'Filter' effect with a real device rather than a guess.",
+  "issue": "71",
+  "actions": [
+    {
+      "type": "replace",
+      "path": "scripts/bench_bridge.py",
+      "find": ", file=sys.stderr)\n\n\nif __name__",
+      "replace": ", file=sys.stderr)\n\n    # A benchmark that measured nothing must not report success. p50_ms is None\n    # only when every iteration raised or returned an error, and a p95 below p50\n    # is arithmetically impossible on a sorted sample, so it means the index\n    # calculation regressed again. Both are hard failures, checked after the\n    # artifact is written so the JSON is still available for diagnosis.\n    dead = [r['operation'] for r in results if r.get('p50_ms') is None]\n    inverted = [\n        r['operation']\n        for r in results\n        if r.get('p50_ms') is not None\n        and r.get('p95_ms') is not None\n        and r['p95_ms'] < r['p50_ms']\n    ]\n    if dead:\n        print('FAIL: no successful iterations for: ' + ', '.join(dead), file=sys.stderr)\n    if inverted:\n        print('FAIL: p95 below p50 for: ' + ', '.join(inverted), file=sys.stderr)\n    if dead or inverted:\n        sys.exit(1)\n\n\nif __name__",
+      "expect_count": 1
+    },
+    {
+      "type": "report",
+      "path": "scripts/bench_bridge.py",
+      "pattern": "sys.exit",
+      "context": 10
+    },
+    {
+      "type": "report",
+      "path": "scripts/eval_harness.py",
+      "pattern": "overall_score",
+      "context": 12
+    },
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": "Revamp",
+      "context": 10,
+      "limit": 2
+    },
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": "Tidal",
+      "context": 10,
+      "limit": 2
+    }
+  ]
+}
