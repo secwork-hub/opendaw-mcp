@@ -1,0 +1,142 @@
+{
+  "description": "Repair every harness call site that report 0006 proved wrong. create_synth_track takes (name, synth_type) and both are required, so all nine eval sites and the one bench site get an explicit synth type -- 'Vaporisateur' is the value the passing smoke test already uses. Two add_effect names do not exist in the effect registry: 'Stereo' becomes 'StereoTool' and 'Distortion' becomes 'Waveshaper'. The benchmark's p95 index is rewritten as nearest-rank on a zero-based sorted list, which cannot fall below p50 and needs no new import. 'Filter' is deliberately left alone: the registry has no filter device and the follow-up report at the end of this spec is there to pick the right replacement rather than guess one.",
+  "issue": "70",
+  "actions": [
+    {
+      "type": "replace",
+      "path": "scripts/eval_harness.py",
+      "find": "mcp_opendaw_create_synth_track(\"TechnoKick\")",
+      "replace": "mcp_opendaw_create_synth_track(\"TechnoKick\", \"Vaporisateur\")",
+      "expect_count": 1
+    },
+    {
+      "type": "replace",
+      "path": "scripts/eval_harness.py",
+      "find": "mcp_opendaw_create_synth_track(\"DnBBreak\")",
+      "replace": "mcp_opendaw_create_synth_track(\"DnBBreak\", \"Vaporisateur\")",
+      "expect_count": 1
+    },
+    {
+      "type": "replace",
+      "path": "scripts/eval_harness.py",
+      "find": "mcp_opendaw_create_synth_track(\"AmbientPad\")",
+      "replace": "mcp_opendaw_create_synth_track(\"AmbientPad\", \"Vaporisateur\")",
+      "expect_count": 1
+    },
+    {
+      "type": "replace",
+      "path": "scripts/eval_harness.py",
+      "find": "mcp_opendaw_create_synth_track(\"LufsTest\")",
+      "replace": "mcp_opendaw_create_synth_track(\"LufsTest\", \"Vaporisateur\")",
+      "expect_count": 1
+    },
+    {
+      "type": "replace",
+      "path": "scripts/eval_harness.py",
+      "find": "mcp_opendaw_create_synth_track(\"KickSC\")",
+      "replace": "mcp_opendaw_create_synth_track(\"KickSC\", \"Vaporisateur\")",
+      "expect_count": 1
+    },
+    {
+      "type": "replace",
+      "path": "scripts/eval_harness.py",
+      "find": "mcp_opendaw_create_synth_track(\"BassSC\")",
+      "replace": "mcp_opendaw_create_synth_track(\"BassSC\", \"Vaporisateur\")",
+      "expect_count": 1
+    },
+    {
+      "type": "replace",
+      "path": "scripts/eval_harness.py",
+      "find": "mcp_opendaw_create_synth_track(\"Lead\")",
+      "replace": "mcp_opendaw_create_synth_track(\"Lead\", \"Vaporisateur\")",
+      "expect_count": 1
+    },
+    {
+      "type": "replace",
+      "path": "scripts/eval_harness.py",
+      "find": "mcp_opendaw_create_synth_track(\"Counter\")",
+      "replace": "mcp_opendaw_create_synth_track(\"Counter\", \"Vaporisateur\")",
+      "expect_count": 1
+    },
+    {
+      "type": "replace",
+      "path": "scripts/eval_harness.py",
+      "find": "mcp_opendaw_create_synth_track(\"FxChain\")",
+      "replace": "mcp_opendaw_create_synth_track(\"FxChain\", \"Vaporisateur\")",
+      "expect_count": 1
+    },
+    {
+      "type": "replace",
+      "path": "scripts/eval_harness.py",
+      "find": "mcp_opendaw_add_effect(2, \"Stereo\")",
+      "replace": "mcp_opendaw_add_effect(2, \"StereoTool\")",
+      "expect_count": 1
+    },
+    {
+      "type": "replace",
+      "path": "scripts/eval_harness.py",
+      "find": "mcp_opendaw_add_effect(1, \"Distortion\")",
+      "replace": "mcp_opendaw_add_effect(1, \"Waveshaper\")",
+      "expect_count": 1
+    },
+    {
+      "type": "replace",
+      "path": "scripts/bench_bridge.py",
+      "find": "mcp_opendaw_create_synth_track(\"BenchSynth\")",
+      "replace": "mcp_opendaw_create_synth_track(\"BenchSynth\", \"Vaporisateur\")",
+      "expect_count": 1
+    },
+    {
+      "type": "replace",
+      "path": "scripts/bench_bridge.py",
+      "find": "p95_idx = int(len(latencies_sorted) * 0.95) - 1",
+      "replace": "p95_idx = int(0.95 * (len(latencies_sorted) - 1) + 0.5)",
+      "expect_count": 1
+    },
+    {
+      "type": "report",
+      "path": "scripts/eval_harness.py",
+      "pattern": "create_synth_track",
+      "context": 0
+    },
+    {
+      "type": "report",
+      "path": "scripts/eval_harness.py",
+      "pattern": "add_effect",
+      "context": 0
+    },
+    {
+      "type": "report",
+      "path": "scripts/eval_harness.py",
+      "pattern": "points",
+      "context": 2,
+      "limit": 10
+    },
+    {
+      "type": "report",
+      "path": "scripts/bench_bridge.py",
+      "pattern": "p95",
+      "context": 3
+    },
+    {
+      "type": "report",
+      "path": "scripts/bench_bridge.py",
+      "pattern": "Results saved to",
+      "context": 14
+    },
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": "StereoTool",
+      "context": 6,
+      "limit": 2
+    },
+    {
+      "type": "report",
+      "path": "server.py",
+      "pattern": "cutoff",
+      "context": 4,
+      "limit": 3
+    }
+  ]
+}
