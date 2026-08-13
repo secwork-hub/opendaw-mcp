@@ -126,6 +126,26 @@ async def main() -> int:
         check("create_note(C4, 4 beats)", ok, str(result)[:200])
         DIAGNOSTICS.append(f"create_note: {json.dumps(result)[:300]}")
 
+        # Regression check for the NoteRegionBox post-create duration invariant.
+        region_state = await bridge.page.evaluate(f"""() => {{
+            const h = window.DAW_HELPERS;
+            const au = h.allAUBoxes()[{unit_idx}];
+            const track = h.noteTrackBoxes(au)[0];
+            const region = h.regionBoxes(track)[0];
+            return {{
+                duration: region.duration.getValue(),
+                loopDuration: region.loopDuration.getValue(),
+                quarter: h.ppqn.Quarter,
+            }};
+        }}""")
+        min_duration = 4 * region_state["quarter"]
+        check(
+            "create_note persists region duration",
+            region_state["duration"] >= min_duration
+            and region_state["loopDuration"] >= min_duration,
+            json.dumps(region_state),
+        )
+
         # ---- add Delay effect ----
         print("\n=== add_effect(Delay) ===")
         r = await server.mcp_opendaw_add_effect(unit_index=unit_idx, effect_type="Delay")

@@ -1,10 +1,8 @@
-# E2E Pivot Spike — Complete
+## Result: Prototype Validated
 
-## Result: Prototype Validated ✓
+The full E2E smoke path passes locally through the minimal test host. The path covers bridge startup, project state, tempo, synth creation, note creation, effects, full rendering, and finite/non-silent audio validation.
 
-Full E2E smoke path passes locally through the minimal test host:
-
-```
+```text
 1/8 set_bpm(128)              ✓
 2/8 create_synth(Vaporisateur)  ✓ unit=1
 3/8 add_effect(Delay)          ✓
@@ -15,11 +13,11 @@ Full E2E smoke path passes locally through the minimal test host:
 8/8 verify finite+non-silent   ✓ PASS
 ```
 
-LUFS ≈ -14.83 (near Spotify -14 target), finite=true, has_audio=true, WAV 12.9MB.
+The smoke path also asserts the persisted region-duration invariant: when `create_note` creates the first note region, both `duration` and `loopDuration` are at least four quarter notes (or the note duration when longer).
 
 ## Architecture
 
-```
+```text
 test_host (Vite + @opendaw/studio-core)
   → main.ts boots: Workers → AudioWorklets → Project.new() → engine.isReady
   → exposes window.opendaw.service (shim wrapping Project)
@@ -33,35 +31,14 @@ bridge.py
   → server.py MCP tools use DAW_HELPERS + DAW_* globals
 ```
 
-## Bugs Found & Fixed (locally, not committed)
+## Findings and landed fixes
 
-1. **bridge.py uuid bug**: `uuid: p.rootBox.address.toString()` → `uuid: window.DAW_UUID`
-   - server.py calls `h.uuid.generate()` — needs UUID module, not string
+The original spike found four issues. The bridge UUID mapping, Vite package deduplication, offline rendering copy, and post-create note-region duration handling are now present on `main`.
 
-2. **Vite dual instantiation**: `optimizeDeps.exclude` must include all @opendaw/* packages
-   - Without this, AudioUnitBox class identity breaks (two instances in memory)
+For `create_note`, the callback establishes the region graph and then a second `h.modify()` transaction persists the required duration and loop duration. This distinction matters because the box is not yet fully in the graph while the `NoteRegionBox.create()` callback executes.
 
-3. **OfflineEngineRenderer "Already connected"**: needs `project.copy()` before render
-   - server.py render_full skips copy → AudioWorkletNode already connected to live context
+For `render_full`, the implementation copies the project before invoking `OfflineEngineRenderer.start()`, avoiding reuse of live AudioWorklet connections. The headless smoke test keeps this behavior covered by rendering real audio and checking that the result is finite and non-silent.
 
-4. **NoteRegionBox.create() duration=0**: `duration.setValue()` inside create callback has no effect
-   - Workaround: set duration + loopDuration in separate `h.modify()` call after creation
-   - Root cause likely: box not yet in graph when callback runs
+## Current scope
 
-## Key Files (local, not committed)
-
-- `tests/e2e/test_host/main.ts` — boot script, 54 DAW_* globals
-- `tests/e2e/test_host/vite.config.ts` — COOP/COEP + WASM middleware
-- `tests/e2e/test_host/package.json` — @opendaw/studio-sdk ^0.0.157
-- `tests/e2e/test_host/tsconfig.json`
-- `tests/e2e/test_host/index.html`
-- `tests/e2e/test_host/localhost.pem` + `localhost-key.pem`
-- `opendaw_mcp/bridge.py` — uuid fix + dashboard hacks removed
-
-## Next Steps (before commit/push)
-
-1. Fix server.py `render_full` to use `project.copy()` before OfflineEngineRenderer.start()
-2. Fix server.py `create_note` to set region duration/loopDuration after creation (outside create callback)
-3. Commit test_host + bridge.py fixes
-4. Update CI workflow to build test_host instead of full openDAW studio
-5. Run CI headless-e2e-smoke → should pass now
+The next maintenance unit is to keep these two invariants explicit and executable: the E2E test checks persisted note-region duration, and this document records the post-create transaction boundary. Changes to render architecture, bridge boot, Vite dependency deduplication, and the headless host remain outside this maintenance unit.
