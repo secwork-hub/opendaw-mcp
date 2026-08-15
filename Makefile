@@ -4,7 +4,7 @@
 VENV := venv/bin/python
 EXPORTS := exports
 
-.PHONY: help validate autofix clean test lint
+.PHONY: help validate autofix clean test lint gate
 
 help:
 	@echo "openDAW-MCP Pipeline"
@@ -13,6 +13,7 @@ help:
 	@echo "  make autofix         Auto-fix malformed @param declarations"
 	@echo "  make test            Run pytest test suite"
 	@echo "  make lint            Run ruff linter"
+	@echo "  make gate            Local pre-push CI gate (issue #80)"
 	@echo "  make clean           Remove exports"
 
 validate:
@@ -29,6 +30,15 @@ lint:
 	@echo "Ruff lint passed"
 clean:
 	rm -f $(EXPORTS)/*.wav
+
+# Local pre-push gate (GitHub Actions disabled account-wide, issue #80).
+# Runs the offline CI checks; fast subset instead of the 23m full suite.
+gate:
+	python scripts/check_tool_registry.py
+	python assistant.py --selftest
+	ruff check server.py opendaw_mcp assistant.py
+	python -m pytest tests/test_lite_mode.py tests/test_opendaw_mcp.py tests/test_phase_mode.py -q
+	@echo "gate passed"
 
 # Pre-commit hooks
 .PHONY: precommit-install precommit-run precommit-update
