@@ -68,6 +68,9 @@ jobs:
       - name: Smoke test — server imports and tool registry
         run: python scripts/check_tool_registry.py
 
+      - name: Smoke test — assistant offline logic
+        run: python assistant.py --selftest
+
       - name: Run unit tests
         run: |
           python -m pytest tests/ -q --tb=short -rfE 2>&1 | tee /tmp/pytest.log
