@@ -30653,27 +30653,13 @@ async def mcp_opendaw_create_binary_form(
 
 
 
-# Lite mode: essential tools for basic track production (93% token savings)
-# When OPENDAW_MCP_MODE=lite, only these 39 tools are registered.
-# Full mode (default) registers all 504 decorated tools.
-LITE_TOOLS = {
-    "mcp_opendaw_get_full_project_state", "mcp_opendaw_get_project_info",
-    "mcp_opendaw_list_tracks", "mcp_opendaw_list_note_regions",
-    "mcp_opendaw_create_audio_track", "mcp_opendaw_create_note_track", "mcp_opendaw_delete_track",
-    "mcp_opendaw_create_synth_track", "mcp_opendaw_create_instrument_track",
-    "mcp_opendaw_create_note", "mcp_opendaw_create_notes_batch", "mcp_opendaw_delete_note", "mcp_opendaw_set_note_properties",
-    "mcp_opendaw_create_track_region", "mcp_opendaw_delete_region",
-    "mcp_opendaw_add_effect", "mcp_opendaw_list_effects", "mcp_opendaw_set_effect_parameter", "mcp_opendaw_get_effect_state",
-    "mcp_opendaw_create_send", "mcp_opendaw_set_track_volume", "mcp_opendaw_set_track_panning",
-    "mcp_opendaw_detect_bpm", "mcp_opendaw_set_bpm",
-    "mcp_opendaw_render_full", "mcp_opendaw_export_stems",
-    "mcp_opendaw_create_drum_pattern", "mcp_opendaw_create_bassline", "mcp_opendaw_create_melody",
-    "mcp_opendaw_create_chord_progression", "mcp_opendaw_apply_mix_preset",
-    "mcp_opendaw_add_marker",
-    "mcp_opendaw_set_script_device_code", "mcp_opendaw_get_script_device_code",
-    "mcp_opendaw_list_script_params", "mcp_opendaw_set_script_param", "mcp_opendaw_list_script_samples",
-    "mcp_opendaw_load_audio", "mcp_opendaw_place_audio_region",
-}
+# Lite mode: essential tools for basic track production (~91% token savings)
+# When OPENDAW_MCP_MODE=lite, only these tools are registered.
+# Full mode (default) registers all decorated tools.
+# Single source of truth: opendaw_mcp/lite_tools.py (tests assert against it).
+from opendaw_mcp.lite_tools import LITE_TOOLS as _LITE_TOOLS_LIST  # noqa: E402
+
+LITE_TOOLS = set(_LITE_TOOLS_LIST)
 
 # Phase-based tool loading (OPENDAW_MCP_MODE=phase)
 # When phase mode is active, switch_phase tool controls which tools are registered
@@ -30795,7 +30781,7 @@ def main():
     if len(sys.argv) > 1:
         if sys.argv[1] in ("--version", "-v"):
             mode = os.environ.get("OPENDAW_MCP_MODE", "lite")
-            print(f"opendaw-mcp {__version__} — {len(LITE_TOOLS) if mode == 'lite' else '504'} MCP tools (mode: {mode})")
+            print(f"opendaw-mcp {__version__} — {len(LITE_TOOLS) if mode == 'lite' else 'full'} tool set (mode: {mode})")
             return
         if sys.argv[1] in ("--list-tools", "-l"):
             import asyncio
@@ -30808,8 +30794,8 @@ def main():
             print("opendaw-mcp — MCP tools for agent-native openDAW control")
             print()
             print("Usage:")
-            print("  opendaw-mcp              Start MCP server (stdio, full mode, 505 tools)")
-            print("  OPENDAW_MCP_MODE=lite opendaw-mcp  39 essential tools (92% token savings)")
+            print("  opendaw-mcp              Start MCP server (stdio, lite mode by default)")
+            print(f"  OPENDAW_MCP_MODE=lite opendaw-mcp  {len(LITE_TOOLS)} essential tools (~91% token savings)")
             print("  OPENDAW_MCP_MODE=phase opendaw-mcp  Phase-based: switch_phase to load subset")
             print("  MCP_TRANSPORT=sse opendaw-mcp  Start MCP server (SSE transport)")
             print("  opendaw-mcp --version    Show version")
@@ -30817,7 +30803,7 @@ def main():
             print("  opendaw-mcp --help       Show this help")
             print()
             print("Environment variables:")
-            print("  OPENDAW_MCP_MODE     Tool set: full (default, 505), lite (39), or phase (switch_phase)")
+            print(f"  OPENDAW_MCP_MODE     Tool set: full (all registered), lite ({len(LITE_TOOLS)}), or phase (switch_phase)")
             print("  OPENDAW_MCP_OUTPUT_LIMIT  Max chars per tool response (0=unlimited, e.g. 2000)")
             print("  OPENDAW_HOST_DIR   Path to headless openDAW directory")
             print("  OPENDAW_URL        URL of openDAW Vite dev server")

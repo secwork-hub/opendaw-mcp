@@ -35,11 +35,11 @@ def test_constants_maps() -> None:
 
 
 def test_lite_tools_curated_list() -> None:
-    """LITE_TOOLS is a list of 39 unique MCP tool names."""
+    """LITE_TOOLS is a list of 45 unique MCP tool names."""
     tools = opendaw_mcp.lite_tools.LITE_TOOLS
     assert isinstance(tools, list)
-    assert len(tools) == 39
-    assert len(set(tools)) == 39
+    assert len(tools) == 45
+    assert len(set(tools)) == 45
     for tool in tools:
         assert isinstance(tool, str)
         assert tool.startswith("mcp_opendaw_")

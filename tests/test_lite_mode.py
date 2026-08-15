@@ -1,6 +1,4 @@
 """Unit tests for lite mode — OPENDAW_MCP_MODE env var."""
-import importlib.util
-import inspect
 import os
 import sys
 
@@ -19,7 +17,7 @@ def test_lite_tools_set_exists():
 
 def test_lite_tools_is_set():
     src = _get_source()
-    assert "LITE_TOOLS = {" in src
+    assert "from opendaw_mcp.lite_tools import LITE_TOOLS" in src
 
 
 def test_lite_mode_env_var_in_help():
@@ -34,12 +32,10 @@ def test_lite_mode_removes_tools():
     assert "mode == \"lite\"" in src
 
 
-def test_lite_mode_has_39_tools():
-    src = _get_source()
-    # Count tool names in the set
-    import re
-    matches = re.findall(r'"(mcp_opendaw_\w+)"', src[src.index("LITE_TOOLS = {"):src.index("}", src.index("LITE_TOOLS = {")) + 1])
-    assert len(matches) == 39, f"Expected 39, got {len(matches)}"
+def test_lite_mode_has_45_tools():
+    import opendaw_mcp.lite_tools as lt
+    assert len(lt.LITE_TOOLS) == 45, f"Expected 45, got {len(lt.LITE_TOOLS)}"
+    assert len(set(lt.LITE_TOOLS)) == 45
 
 
 def test_lite_mode_has_create_synth_track():
@@ -112,7 +108,7 @@ def test_lite_mode_help_shows_env_var():
 
 def test_lite_mode_has_token_savings_message():
     src = _get_source()
-    assert "93%" in src or "92%" in src
+    assert "93%" in src or "92%" in src or "91%" in src
 
 
 def test_lite_tools_file_exists():

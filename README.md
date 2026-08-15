@@ -1,14 +1,14 @@
 # opendaw-mcp
 
-<!-- REPO-METRICS: tools=557 skills=12 dsp=134 examples=226 -->
+<!-- REPO-METRICS: tools=525 skills=12 dsp=134 examples=226 -->
 
 [![CI](https://github.com/ameobius-ai/opendaw-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/ameobius-ai/opendaw-mcp/actions/workflows/ci.yml)
-[![MCP Tools](https://img.shields.io/badge/MCP%20Tools-557-brightgreen)](TOOL_CATALOG.md)
+[![MCP Tools](https://img.shields.io/badge/MCP%20Tools-525-brightgreen)](TOOL_CATALOG.md)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-12-blue)](skills/)
 [![DSP Scripts](https://img.shields.io/badge/DSP%20Scripts-134-orange)](scripts/)
 [![Examples](https://img.shields.io/badge/Examples-226-blue)](examples/)
 
-MCP server for agent-native control of [openDAW](https://github.com/andremichelle/openDAW) — a browser-based digital audio workstation. Exposes 550+ tools (tracks, notes, effects, mixing, rendering) over the Model Context Protocol for AI agents (Claude, GPT, etc.).
+MCP server for agent-native control of [openDAW](https://github.com/andremichelle/openDAW) — a browser-based digital audio workstation. Exposes 500+ tools (tracks, notes, effects, mixing, rendering) over the Model Context Protocol for AI agents (Claude, GPT, etc.).
 
 ```
 AI agent ── MCP (stdio/SSE) ──▶ Python server ── Playwright ──▶ headless Chromium ──▶ openDAW
@@ -56,9 +56,21 @@ Client config example:
 }
 ```
 
+## Assistant — session-aware chat (ReaAssist-style)
+
+`assistant.py` is a single-file, stdlib-only workflow assistant: it spawns this server in lite mode, reads the project state before every turn, and executes tool calls from any OpenAI-compatible endpoint with tool support. Destructive tools (`*delete*`) ask for confirmation unless `--yes` is passed.
+
+```bash
+OPENAI_BASE_URL=https://api.openai.com/v1 OPENAI_API_KEY=... \
+OPENAI_MODEL=gpt-4o-mini python assistant.py        # --yes to skip confirms
+python assistant.py --selftest                      # offline logic check
+```
+
+The full session still needs the headless host from Quick start; `--no-context` skips the per-turn state read. `tools/list` and chat work without it; DAW tools launch Chromium on first use.
+
 ## Lite mode — recommended for weak machines
 
-Full mode registers 557 tools; every tool schema costs tokens on each agent turn. Lite mode registers a curated set of 39 essential tools — about 92% less schema payload and a faster startup:
+Full mode registers all 525 tools; every tool schema costs tokens on each agent turn. Lite mode registers a curated set of 45 essential tools — about 91% less schema payload and a faster startup:
 
 
 > **Note:** Lite mode is now the default. You only need to set `OPENDAW_MCP_MODE=full` if you want all tools.
@@ -91,7 +103,7 @@ In Docker, `OPENDAW_SERVE_MODE=static` (the default in the image) replaces the V
 | `OPENDAW_URL` | `http://localhost:5174` | URL of the served openDAW host |
 | `OPENDAW_HOST_DIR` | `../headless-daw` | Path to headless DAW host directory |
 | `OPENDAW_EXPORT_DIR` | `../exports` | Rendered audio output directory |
-| `OPENDAW_MCP_MODE` | `lite` | `lite` = 39 tools (default), `full` = all tools |
+| `OPENDAW_MCP_MODE` | `lite` | `lite` = 45 tools (default), `full` = all tools |
 | `OPENDAW_SERVE_MODE` | `static` (Docker image) | `static` = serve a pre-built host via `scripts/serve_static.py` (no Node); `vite` = Vite dev server |
 | `OPENDAW_STATIC_DIR` | `/opendaw/headless-daw/dist` | Directory served in static mode |
 | `MCP_TRANSPORT` | `stdio` | `stdio` or `sse` |

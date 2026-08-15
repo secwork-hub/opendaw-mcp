@@ -31,7 +31,7 @@ context. These are development tools, not agent-facing. They are:
 
 - Not annotated as `readOnly` (agents treat them as potentially destructive)
 - Documented as dev-only in tool descriptions
-- Blocked in lite agent profile (39 tools, no raw evaluate)
+- Blocked in lite agent profile (45 tools, no raw evaluate)
 
 ## Agent anti-injection
 

@@ -1,12 +1,12 @@
-"""Lite mode essential tools — curated list of 39 tools.
+"""Lite mode essential tools — curated list of 45 tools.
 
 When OPENDAW_MCP_MODE=lite, only these tools are registered with the MCP server.
-This reduces the tool schema payload by ~93% (557→39 tools), saving tokens
+This reduces the tool schema payload by ~91% (525→45 tools), saving tokens
 for agents that only need basic track production capabilities.
 
-Full mode registers all 557 decorated tools including advanced
+Full mode registers all 525 registered tools including advanced
 orchestration, DSP scripting, stem separation, genre arrangements, and
-composition tools.
+composition tools. Ground-truth count: scripts/check_tool_registry.py.
 
 Note: Meta-tools (arrange_full_song, produce_full_track, produce_and_master,
 auto_master, add_genre_effects, read_meter) are internal functions called
@@ -78,4 +78,16 @@ LITE_TOOLS: list[str] = [
     # Audio (2)
     "mcp_opendaw_load_audio",
     "mcp_opendaw_place_audio_region",
+
+    # Safety: rollback after mistakes (2)
+    "mcp_opendaw_undo",
+    "mcp_opendaw_redo",
+
+    # Read-only inspection (2)
+    "mcp_opendaw_list_markers",
+    "mcp_opendaw_list_audio_regions",
+
+    # Session persistence via .dawproject (2)
+    "mcp_opendaw_export_dawproject",
+    "mcp_opendaw_import_dawproject",
 ]
