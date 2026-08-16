@@ -93,16 +93,26 @@ class HeadlessDawBridge:
             # NODE_BIN_DIR a silent no-op.)
             os.environ["PATH"] = node_dir + os.pathsep + os.environ.get("PATH", "")
         self.playwright = await async_playwright().start()
-        launch_opts = dict(
-            headless=True,
-            args=_chromium_args(),
-        )
-        # Allow system chromium via env var
-        chrome_path = os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH", "")
-        if chrome_path and os.path.exists(chrome_path):
-            launch_opts["executable_path"] = chrome_path
-        self.browser = await self.playwright.chromium.launch(**launch_opts)
-        self.page = await self.browser.new_page(ignore_https_errors=True)
+        cdp_url = os.environ.get("OPENDAW_CDP_URL", "")
+        if cdp_url:
+            # Remote Chromium (all-in-one Docker deploy, SSH-tunnelled CDP).
+            # connect_over_cdp + browser.close() only disconnects, never
+            # kills the remote browser, so _teardown stays unchanged.
+            self.browser = await self.playwright.chromium.connect_over_cdp(cdp_url)
+            ctx = self.browser.contexts[0] if self.browser.contexts else (
+                await self.browser.new_context())
+            self.page = await ctx.new_page()
+        else:
+            launch_opts = dict(
+                headless=True,
+                args=_chromium_args(),
+            )
+            # Allow system chromium via env var
+            chrome_path = os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH", "")
+            if chrome_path and os.path.exists(chrome_path):
+                launch_opts["executable_path"] = chrome_path
+            self.browser = await self.playwright.chromium.launch(**launch_opts)
+            self.page = await self.browser.new_page(ignore_https_errors=True)
         await self.page.goto(DAW_URL, timeout=15000)
         # Wait until a Project is reachable via any supported host surface and the
         # box/factory/enum globals used by the helper are present. Two hosts are
