@@ -2,10 +2,10 @@
 // Envelope follower — tracks input amplitude and outputs control signal
 // Used as building block for auto-wah, tremolo depth, ducking, sidechain
 //
-// @param attack 0.001 0.1 0.005 linear  // rise time (fast = percussive, slow = smooth)
-// @param release 0.01 1.0 0.1 linear  // fall time (fast = staccato, slow = legato)
-// @param gain 0.5 4.0 1.5 linear  // output gain of control signal
-// @param mix 0.0 1.0 0.5 linear  // 0=dry, 1=envelope only, 0.5=mixed
+// @param attack 0.005 0.001 0.1 linear  // rise time (fast = percussive, slow = smooth)
+// @param release 0.1 0.01 1.0 linear  // fall time (fast = staccato, slow = legato)
+// @param gain 1.5 0.5 4.0 linear  // output gain of control signal
+// @param mix 0.5 0.0 1.0 linear  // 0=dry, 1=envelope only, 0.5=mixed
 //
 // Influences: Mooger Fooger MF-101, Korg MS-20 EG, Sherman Filterbank
 

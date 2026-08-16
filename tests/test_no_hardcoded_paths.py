@@ -26,7 +26,12 @@ def test_no_hardcoded_home_paths_in_package():
 def test_kb_candidates_are_not_machine_specific():
     from opendaw_mcp.prompt_inference import KB_PACKAGES_DIR_CANDIDATES
 
+    # Candidates derive from __file__/env, so resolved paths mirror the
+    # checkout location (/home/... included). The regression guard is that
+    # no machine-specific path is hardcoded in the source (issue #41).
+    src = (PKG_DIR / "prompt_inference.py").read_text(encoding="utf-8")
+    assert "/home/" not in src
     for cand in KB_PACKAGES_DIR_CANDIDATES:
         if cand is None:
             continue
-        assert "/home/" not in str(cand), cand
+        assert str(cand).endswith("kb"), cand

@@ -10,11 +10,11 @@
 // @param band_4k 0 -12 12 linear dB
 // @param band_8k 0 -12 12 linear dB
 // @param band_16k 0 -12 12 linear dB
-// @param master 0 -6 6 linear dB
+// @param output 0 -6 6 linear dB
 
 class Processor {
   p = {band_32: 0, band_64: 0, band_125: 0, band_250: 0, band_500: 0,
-       band_1k: 0, band_2k: 0, band_4k: 0, band_8k: 0, band_16k: 0, master: 0}
+       band_1k: 0, band_2k: 0, band_4k: 0, band_8k: 0, band_16k: 0, output: 0}
   sr = 44100
   bs = 128
 
@@ -96,7 +96,7 @@ class Processor {
     const out = outputs[0]
     if (!inp || !out) return
 
-    const masterGain = Math.pow(10, this.p.master / 20)
+    const masterGain = Math.pow(10, this.p.output / 20)
     const stereo = out.length > 1
 
     for (let i = 0; i < out[0].length; i++) {

@@ -423,7 +423,8 @@ def _fft_radix2(re: list, im: list) -> None:
                 v_re = re[i + k + half] * w_re - im[i + k + half] * w_im
                 v_im = re[i + k + half] * w_im + im[i + k + half] * w_re
                 re[i + k] = u_re + v_re
-                im[i + k + half] = u_re - v_re
+                im[i + k] = u_im + v_im
+                re[i + k + half] = u_re - v_re
                 im[i + k + half] = u_im - v_im
                 nw_re = w_re * wlen_re - w_im * wlen_im
                 w_im = w_re * wlen_im + w_im * wlen_re
@@ -432,6 +433,28 @@ def _fft_radix2(re: list, im: list) -> None:
 
 
 _NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+
+
+def _autocorr_fft(frame: list) -> list:
+    """Autocorrelation via FFT (Wiener–Khinchin): raw sums for lags 0..n-1.
+
+    Equivalent to sum(frame[i] * frame[i + lag] for i in range(n - lag)) but
+    O(n log n) instead of O(n^2) — pitch detection runs this per hop.
+    """
+    n = len(frame)
+    size = 1 << (2 * n - 1).bit_length()
+    re = [0.0] * size
+    im = [0.0] * size
+    re[:n] = frame
+    _fft_radix2(re, im)
+    for i in range(size):
+        re[i] = re[i] * re[i] + im[i] * im[i]
+        im[i] = 0.0
+    # Inverse FFT of a real symmetric spectrum: conj(FFT(conj(x)))/size;
+    # input is real so conj is the identity — result lives in re.
+    _fft_radix2(re, im)
+    inv = 1.0 / size
+    return [v * inv for v in re[:n]]
 
 
 def _detect_key(channels: list, sample_rate: int) -> dict:
@@ -473,6 +496,16 @@ def _detect_key(channels: list, sample_rate: int) -> dict:
     # Hann window
     hann = [0.5 - 0.5 * _m.cos(2.0 * _m.pi * i / (fft_size - 1)) for i in range(fft_size)]
 
+    # Precompute bin→pitch-class map for the 55–2000 Hz chroma band; the other
+    # ~93% of bins are skipped entirely (no sqrt, no log2) in the hot loop.
+    half = fft_size // 2
+    pc_bins = []
+    for k in range(1, half):
+        freq = k * sample_rate / fft_size
+        if freq < 55.0 or freq > 2000.0:
+            continue  # Skip sub-bass noise and harsh highs
+        pc_bins.append((k, int(round(69 + 12 * _m.log2(freq / 440.0))) % 12))
+
     # 3. Accumulate chroma across all frames
     chroma = [0.0] * 12
     n_frames_processed = 0
@@ -484,17 +517,9 @@ def _detect_key(channels: list, sample_rate: int) -> dict:
         im = [0.0] * fft_size
         _fft_radix2(re, im)
 
-        # Magnitude spectrum (first half only — real signal symmetry)
-        half = fft_size // 2
-        for k in range(1, half):
-            mag = _m.sqrt(re[k] * re[k] + im[k] * im[k])
-            # Map bin k to pitch class
-            freq = k * sample_rate / fft_size
-            if freq < 55.0 or freq > 2000.0:
-                continue  # Skip sub-bass noise and harsh highs
-            midi = 69 + 12 * _m.log2(freq / 440.0)
-            pc = int(round(midi)) % 12
-            chroma[pc] += mag
+        # Magnitude spectrum — only bins that map into the chroma band
+        for k, pc in pc_bins:
+            chroma[pc] += _m.sqrt(re[k] * re[k] + im[k] * im[k])
 
         n_frames_processed += 1
         pos += hop_size
@@ -752,14 +777,13 @@ def _transcribe_melody(channels: list, sample_rate: int, bpm: float = None,
         if energy < 1e-8:
             return None, 0.0
 
-        # Compute autocorrelation for lag range
+        # Autocorrelation for all lags in one FFT pass, then search the range
+        acf = _autocorr_fft(frame)
+        flen = len(frame)
         best_lag = 0
         best_corr = 0.0
         for lag in range(min_lag, max_lag):
-            corr = 0.0
-            for i in range(len(frame) - lag):
-                corr += frame[i] * frame[i + lag]
-            corr = corr / (len(frame) - lag)
+            corr = acf[lag] / (flen - lag)
             if corr > best_corr:
                 best_corr = corr
                 best_lag = lag
@@ -769,13 +793,9 @@ def _transcribe_melody(channels: list, sample_rate: int, bpm: float = None,
 
         # Parabolic interpolation for sub-sample accuracy
         if best_lag > min_lag and best_lag < max_lag - 1:
-            # Recompute neighbors
-            corr_m = 0.0
-            corr_p = 0.0
-            for i in range(len(frame) - best_lag + 1):
-                corr_m += frame[i] * frame[i + best_lag - 1]
-            for i in range(len(frame) - best_lag - 1):
-                corr_p += frame[i] * frame[i + best_lag + 1]
+            # Neighbors as raw sums (matches the original recompute)
+            corr_m = acf[best_lag - 1]
+            corr_p = acf[best_lag + 1]
             denom = corr_m + best_corr + corr_p
             if denom > 0:
                 shift = 0.5 * (corr_m - corr_p) / denom

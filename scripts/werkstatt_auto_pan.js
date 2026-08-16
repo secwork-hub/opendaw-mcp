@@ -6,9 +6,10 @@
 // @param phase 0 0 360 linear deg
 // @param width 1 0 1 linear
 // @param offset 0 -1 1 linear
+// @param mix 1 0 1 linear
 
 class Processor {
-  p = {rate: 2, depth: 0.7, shape: 0, phase: 0, width: 1, offset: 0}
+  p = {rate: 2, depth: 0.7, shape: 0, phase: 0, width: 1, offset: 0, mix: 1}
   sr = 44100
   bs = 128
   phasePos = 0
@@ -50,6 +51,7 @@ class Processor {
     const shape = this.p.shape
     const width = this.p.width
     const offset = this.p.offset
+    const mix = this.p.mix
     const phaseOffset = this.p.phase * Math.PI / 180
 
     const inc = 2 * Math.PI * rate / sr
@@ -82,11 +84,14 @@ class Processor {
       if (stereo) {
         // Auto-pan: distribute input across L/R based on pan position
         const mono = (inL + inR) * 0.5
-        out[0][i] = inL * (1 - depth) + mono * gL * depth
-        out[1][i] = inR * (1 - depth) + mono * gR * depth
+        const panL = inL * (1 - depth) + mono * gL * depth
+        const panR = inR * (1 - depth) + mono * gR * depth
+        out[0][i] = panL * mix + inL * (1 - mix)
+        out[1][i] = panR * mix + inR * (1 - mix)
       } else {
         // Mono output: just modulate amplitude
-        out[0][i] = inL * (0.5 + 0.5 * wave * depth)
+        const mod = inL * (0.5 + 0.5 * wave * depth)
+        out[0][i] = mod * mix + inL * (1 - mix)
       }
     }
   }

@@ -2,12 +2,12 @@
 // @label Overdrive
 // @param drive 0.4 0 1 linear
 // @param tone 0.5 0 1 linear
-// @param level 0.8 0 1 linear
+// @param output 0.8 0 1 linear
 // @param bias 0 0 1 linear
 // @param dry 0 0 1 linear
 
 class Processor {
-  p = {drive: 0.4, tone: 0.5, level: 0.8, bias: 0, dry: 0}
+  p = {drive: 0.4, tone: 0.5, output: 0.8, bias: 0, dry: 0}
   sr = sampleRate
   lp1 = 0
   lp2 = 0
@@ -59,7 +59,7 @@ class Processor {
 
       // Post tone filter (LP)
       this.lp1 = this.lp1 + lpAlpha * (clipL - this.lp1)
-      let outL = this.lp1 * p.level
+      let outL = this.lp1 * p.output
 
       // Dry blend
       outL = outL * (1 - p.dry) + inL * p.dry
@@ -70,7 +70,7 @@ class Processor {
         const hpR = inR - this.hp1 * 0.99
         const clipR = this._clip(hpR + p.bias * 0.1, p.drive)
         this.lp2 = this.lp2 + lpAlpha * (clipR - this.lp2)
-        let outR = this.lp2 * p.level
+        let outR = this.lp2 * p.output
         outR = outR * (1 - p.dry) + inR * p.dry
         output[0][i] = outL
         output[1][i] = outR

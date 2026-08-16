@@ -2,12 +2,12 @@
 // Auto-wah — envelope-driven resonant filter sweep
 // Classic funk/disco quack: filter frequency follows input amplitude
 //
-// @param attack 0.001 0.1 0.005 linear  // envelope rise (fast = snappy quack)
-// @param release 0.01 1.0 0.15 linear  // envelope fall (slow = vocal, fast = staccato)
-// @param min_freq 100 2000 400 exp  // lowest filter frequency (Hz)
-// @param max_freq 500 8000 2000 exp  // highest filter frequency (Hz)
-// @param resonance 1 20 8 linear  // filter Q (low = gentle, high = vocal quack)
-// @param mix 0.0 1.0 1.0 linear  // 0=dry, 1=wet only
+// @param attack 0.005 0.001 0.1 linear  // envelope rise (fast = snappy quack)
+// @param release 0.15 0.01 1.0 linear  // envelope fall (slow = vocal, fast = staccato)
+// @param min_freq 400 100 2000 exp  // lowest filter frequency (Hz)
+// @param max_freq 2000 500 8000 exp  // highest filter frequency (Hz)
+// @param resonance 8 1 20 linear  // filter Q (low = gentle, high = vocal quack)
+// @param mix 1.0 0.0 1.0 linear  // 0=dry, 1=wet only
 //
 // Influences: Mu-Tron III, Cry Baby Wah, Boss AW-3, Bootsy Collins funk
 

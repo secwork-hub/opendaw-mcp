@@ -7,7 +7,7 @@
 // @param ratio 0.7 0 1 linear
 // @param attack 0.1 0 1 linear
 // @param release 0.3 0 1 linear
-// @param blend 0.5 0 1 linear
+// @param mix 0.5 0 1 linear
 // @param makeup 0.5 0 1 linear
 
 class NyquistComp {
@@ -37,7 +37,7 @@ class NyquistComp {
         const ratioRaw = parameters.ratio[0] || 0.7;
         const attackRaw = parameters.attack[0] || 0.1;
         const releaseRaw = parameters.release[0] || 0.3;
-        const blend = parameters.blend[0] || 0.5;
+        const mix = parameters.mix[0] || 0.5;
         const makeupRaw = parameters.makeup[0] || 0.5;
 
         // Threshold: -60 to 0 dB
@@ -88,7 +88,7 @@ class NyquistComp {
             const compressed = inSample * this.gainReduction * makeupGain;
 
             // Parallel blend: dry + compressed
-            const mixed = inSample * (1 - blend) + compressed * blend;
+            const mixed = inSample * (1 - mix) + compressed * mix;
 
             // DC blocker
             const dcOut = mixed - this.dcIn + 0.995 * this.dcOut;

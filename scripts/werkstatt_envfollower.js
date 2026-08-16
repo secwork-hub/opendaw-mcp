@@ -8,7 +8,7 @@
 // @param depth    0.8 0 1 linear %   // modulation depth (0=bypass, 1=full)
 // @param threshold 0.0 0 1 linear %  // gate threshold (0=open, 1=closed)
 // @param invert   1.0 0 1 linear %   // invert modulation (ducking vs boosting)
-// @param makeup   0.5 0 1 linear %   // output makeup gain (0=-12dB, 1=+12dB)
+// @param output   0.5 0 1 linear %   // output makeup gain (0=-12dB, 1=+12dB)
 
 class Processor {
     attack = 0.5
@@ -16,7 +16,7 @@ class Processor {
     depth = 0.8
     threshold = 0.0
     invert = 1.0    // default: ducking (expander behavior)
-    makeup = 0.5
+    output = 0.5
     env = 0         // current envelope value
     sRate = 44100
 
@@ -26,7 +26,7 @@ class Processor {
         else if (label === "depth") this.depth = value
         else if (label === "threshold") this.threshold = value
         else if (label === "invert") this.invert = value
-        else if (label === "makeup") this.makeup = value
+        else if (label === "output") this.output = value
     }
 
     process(io, block) {
@@ -47,8 +47,8 @@ class Processor {
         // Threshold in linear amplitude
         const threshLin = this.threshold * this.threshold
 
-        // Makeup gain: 0→0.25 (-12dB), 0.5→1 (0dB), 1→4 (+12dB)
-        const makeupGain = Math.pow(4, (this.makeup - 0.5) * 2)
+        // Output gain: 0→0.25 (-12dB), 0.5→1 (0dB), 1→4 (+12dB)
+        const makeupGain = Math.pow(4, (this.output - 0.5) * 2)
 
         for (let i = 0; i < len; i++) {
             // Get input amplitude (mono sum)

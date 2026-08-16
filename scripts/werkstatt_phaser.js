@@ -1,4 +1,5 @@
 // @werkstatt phaser 1 1
+// @label Phaser
 // @param rate 0.5 0.1 8 linear  LFO rate (Hz)
 // @param depth 0.7 0 1 linear  LFO depth (modulation amount)
 // @param stages 4 2 12 int  allpass stages (2=gentle, 4=classic, 6=deep, 12=extreme)

@@ -5,9 +5,10 @@
 // @param hold 0.05 0.01 1 linear s
 // @param release 0.15 0.01 2 exp s
 // @param range -60 -100 0 linear dB
+// @param output 0 -24 24 linear dB
 
 class Processor {
-  p = {threshold: -45, attack: 0.002, hold: 0.05, release: 0.15, range: -60}
+  p = {threshold: -45, attack: 0.002, hold: 0.05, release: 0.15, range: -60, output: 0}
   sr = sampleRate
   env = 0
   gateState = 0  // 0=closed, 1=open
@@ -32,6 +33,7 @@ class Processor {
 
     const threshGain = this._dbToGain(p.threshold)
     const rangeGain = this._dbToGain(p.range)
+    const outGain = this._dbToGain(p.output)
     const attackCoef = Math.exp(-1 / (p.attack * sr))
     const releaseCoef = Math.exp(-1 / (p.release * sr))
     const holdSamples = Math.floor(p.hold * sr)
@@ -66,10 +68,10 @@ class Processor {
       this._currentGain = currentGain
 
       if (output.length > 1) {
-        output[0][i] = inL * currentGain
-        output[1][i] = inR * currentGain
+        output[0][i] = inL * currentGain * outGain
+        output[1][i] = inR * currentGain * outGain
       } else {
-        output[0][i] = (inL + inR) * 0.5 * currentGain
+        output[0][i] = (inL + inR) * 0.5 * currentGain * outGain
       }
     }
   }

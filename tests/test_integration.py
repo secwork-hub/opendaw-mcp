@@ -27,7 +27,9 @@ try:
 except Exception:
     pass
 
-# Check if a Playwright-compatible chromium is available
+# Check if a Playwright-compatible chromium is available. Presence of the
+# cache dir is not enough (broken/partial installs fail at launch), so probe
+# an actual headless launch — fail-closed so serial CI never red-bars here.
 _chrome_env = os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH", "")
 _chrome_ok = False
 if _chrome_env and os.path.exists(_chrome_env):
@@ -36,8 +38,15 @@ else:
     # Check Playwright's bundled browser
     from pathlib import Path
     _pw_cache = Path.home() / ".cache" / "ms-playwright"
-    if _pw_cache.exists():
-        _chrome_ok = any(_pw_cache.glob("chromium*"))
+    if _pw_cache.exists() and any(_pw_cache.glob("chromium*")):
+        try:
+            from playwright.sync_api import sync_playwright
+            with sync_playwright() as _sp:
+                _probe = _sp.chromium.launch(headless=True)
+                _probe.close()
+            _chrome_ok = True
+        except Exception:
+            _chrome_ok = False
 
 # These tests share a global Playwright bridge + live DAW state — skip under
 # pytest-xdist (parallel workers corrupt each other's state).
