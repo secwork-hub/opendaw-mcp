@@ -5,12 +5,28 @@ These tests don't require a running openDAW instance — they verify
 the utility functions that handle JSON serialization, filename sanitization,
 and path traversal protection.
 """
+import ast
 import json
 import math
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+
+_SERVER_AST_CACHE = None
+
+
+def _SERVER_AST():
+    """server.py AST, parsed once per session.
+
+    The file is ~30k lines; hundreds of signature tests used to re-parse it
+    per call (~1.2s each, issue #79).
+    """
+    global _SERVER_AST_CACHE
+    if _SERVER_AST_CACHE is None:
+        with open("server.py") as _f:
+            _SERVER_AST_CACHE = ast.parse(_f.read())
+    return _SERVER_AST_CACHE
 
 from server import _ok, _err, _wrap_eval, _unwrap_eval, _safe_filename, _safe_path, _clamp_script_param
 
@@ -3063,7 +3079,7 @@ class TestCreateFilterSweep:
     def test_tool_signature_exists(self):
         """create_filter_sweep is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -3152,7 +3168,7 @@ class TestCreateVolumeFade:
     def test_tool_signature_exists(self):
         """create_volume_fade is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -3216,7 +3232,7 @@ class TestCreatePanSweep:
     def test_tool_signature_exists(self):
         """create_pan_sweep is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -3280,7 +3296,7 @@ class TestCreateMuteAutomation:
     def test_tool_signature_exists(self):
         """create_mute_automation is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -3933,7 +3949,7 @@ class TestCreateTempoRamp:
     def test_tool_in_ast(self):
         """create_tempo_ramp is a registered MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -4014,7 +4030,7 @@ class TestDuplicateSection:
     def test_tool_in_ast(self):
         """duplicate_section is a registered MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -4102,7 +4118,7 @@ class TestApplyVelocityPattern:
     def test_tool_in_ast(self):
         """apply_velocity_pattern is a registered MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -4174,7 +4190,7 @@ class TestMoveSection:
     def test_tool_in_ast(self):
         """move_section is a registered MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -4244,7 +4260,7 @@ class TestDeleteSection:
     def test_tool_in_ast(self):
         """delete_section is a registered MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -4256,8 +4272,7 @@ class TestReorderSections:
 
     def test_function_exists(self):
         import ast
-        with open("server.py") as f:
-            tree = ast.parse(f.read())
+        tree = _SERVER_AST()
         tools = [n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)
                  and n.name == "mcp_opendaw_reorder_sections"]
         assert len(tools) == 1
@@ -4265,7 +4280,7 @@ class TestReorderSections:
     def test_has_section_order_param(self):
         """Has section_order param (JSON array of sections)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_reorder_sections":
                 arg_names = [a.arg for a in node.args.args]
@@ -4277,7 +4292,7 @@ class TestReorderSections:
     def test_section_order_is_first_param(self):
         """section_order is the first parameter"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_reorder_sections":
                 assert node.args.args[0].arg == "section_order"
@@ -4287,7 +4302,7 @@ class TestReorderSections:
     def test_validates_json_input(self):
         """Validates section_order as JSON"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_reorder_sections":
                 source = ast.unparse(node)
@@ -4299,7 +4314,7 @@ class TestReorderSections:
     def test_requires_min_2_sections(self):
         """Requires at least 2 sections"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_reorder_sections":
                 source = ast.unparse(node)
@@ -4310,7 +4325,7 @@ class TestReorderSections:
     def test_checks_start_end_keys(self):
         """Checks that each section has start and end keys"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_reorder_sections":
                 source = ast.unparse(node)
@@ -4322,7 +4337,7 @@ class TestReorderSections:
     def test_complements_swap_sections(self):
         """reorder_sections complements swap_sections (pair exists)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -4332,7 +4347,7 @@ class TestReorderSections:
     def test_param_count(self):
         """Has exactly 2 parameters"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_reorder_sections":
                 assert len(node.args.args) == 2
@@ -4342,7 +4357,7 @@ class TestReorderSections:
     def test_uses_createNoteEvent(self):
         """Uses h.createNoteEvent to recreate notes"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_reorder_sections":
                 source = ast.unparse(node)
@@ -4353,7 +4368,7 @@ class TestReorderSections:
     def test_returns_new_layout(self):
         """Returns new_layout with section positions"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_reorder_sections":
                 source = ast.unparse(node)
@@ -4367,8 +4382,7 @@ class TestSwapSections:
 
     def test_function_exists(self):
         import ast
-        with open("server.py") as f:
-            tree = ast.parse(f.read())
+        tree = _SERVER_AST()
         tools = [n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)
                  and n.name == "mcp_opendaw_swap_sections"]
         assert len(tools) == 1
@@ -4428,8 +4442,7 @@ class TestSwapSections:
     def test_distinct_from_move_section(self):
         """swap_sections is distinct from move_section"""
         import ast
-        with open("server.py") as f:
-            tree = ast.parse(f.read())
+        tree = _SERVER_AST()
         swap = [n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)
                 and n.name == "mcp_opendaw_swap_sections"]
         move = [n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)
@@ -4497,7 +4510,7 @@ class TestClearRegionNotes:
     def test_tool_in_ast(self):
         """clear_region_notes is a registered MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -4521,7 +4534,7 @@ class TestClearRegionNotes:
     def test_tool_signature_exists(self):
         """create_section_transition is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -4566,7 +4579,7 @@ class TestCreateProgressionFromKey:
     def test_tool_signature_exists(self):
         """create_progression_from_key is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -4678,7 +4691,7 @@ class TestAnalyzeTrack:
     def test_tool_signature_exists(self):
         """analyze_track is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -4697,7 +4710,7 @@ class TestAnalyzeTrack:
         from opendaw_mcp.utils import _detect_bpm, _detect_key, _compute_lufs
 
         sr = 44100
-        duration_s = 10.0
+        duration_s = 4.0  # 8 kicks at 120 BPM — enough for bpm/key/lufs fields
         n = int(sr * duration_s)
         mono = [0.0] * n
 
@@ -4733,7 +4746,7 @@ class TestAnalyzeTrack:
         }
         # Verify the MCP tool function has these in its return json.dumps
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_analyze_track":
                 # Check the function source contains all field names
@@ -4772,7 +4785,7 @@ class TestRemixTrack:
     def test_tool_signature_exists(self):
         """remix_track is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -4781,7 +4794,7 @@ class TestRemixTrack:
     def test_pipeline_steps_count(self):
         """remix_track has exactly 7 pipeline steps"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_remix_track":
                 source = ast.unparse(node)
@@ -4802,7 +4815,7 @@ class TestRemixTrack:
     def test_default_params(self):
         """Default params: genre=synthwave, style=pop, stem_mode=bs4, lufs=-14"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_remix_track":
                 # Defaults are aligned from the end (Python AST behavior)
@@ -4828,7 +4841,7 @@ class TestRemixTrack:
     def test_delegates_to_analyze_track(self):
         """remix_track calls analyze_track internally"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_remix_track":
                 source = ast.unparse(node)
@@ -4845,7 +4858,7 @@ class TestRemixTrack:
     def test_harmony_skip_when_disabled(self):
         """When add_harmony=False, progression and harmonic_arrangement steps are skipped"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_remix_track":
                 source = ast.unparse(node)
@@ -4868,7 +4881,7 @@ class TestLofiArrangement:
     def test_tool_signature_exists(self):
         """create_lofi_arrangement is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -4877,7 +4890,7 @@ class TestLofiArrangement:
     def test_default_bpm_78(self):
         """Default BPM is 78 (chillhop sweet spot)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_lofi_arrangement":
                 args = node.args.args
@@ -4893,7 +4906,7 @@ class TestLofiArrangement:
     def test_default_root_F(self):
         """Default root is F (classic lofi key)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_lofi_arrangement":
                 source = ast.unparse(node)
@@ -4904,7 +4917,7 @@ class TestLofiArrangement:
     def test_ii_V_I_harmony(self):
         """Harmony uses ii-V-I progression (jazzy lofi signature)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_lofi_arrangement":
                 source = ast.unparse(node)
@@ -4918,7 +4931,7 @@ class TestLofiArrangement:
     def test_boom_bap_drums(self):
         """Drums are boom-bap pattern (kick + snare backbeat + 16th hats)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_lofi_arrangement":
                 source = ast.unparse(node)
@@ -4932,7 +4945,7 @@ class TestLofiArrangement:
     def test_four_tracks(self):
         """Arrangement uses 4 tracks: drums, bass, chords, melody"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_lofi_arrangement":
                 source = ast.unparse(node)
@@ -4946,7 +4959,7 @@ class TestLofiArrangement:
     def test_delegates_to_notes_batch(self):
         """Creates notes via create_notes_batch"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_lofi_arrangement":
                 source = ast.unparse(node)
@@ -4957,7 +4970,7 @@ class TestLofiArrangement:
     def test_lofi_in_full_genre_pipeline(self):
         """lofi is registered in create_full_genre_pipeline defaults + arrangement_fns"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_full_genre_pipeline":
                 source = ast.unparse(node)
@@ -4969,7 +4982,7 @@ class TestLofiArrangement:
     def test_bpm_range_validation(self):
         """BPM validated to 65-95 range"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_lofi_arrangement":
                 source = ast.unparse(node)
@@ -4981,7 +4994,7 @@ class TestLofiArrangement:
     def test_chord_arpeggiation(self):
         """Chords are arpeggiated (gentle, not block)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_lofi_arrangement":
                 source = ast.unparse(node)
@@ -4993,7 +5006,7 @@ class TestLofiArrangement:
     def test_melody_pentatonic(self):
         """Melody uses pentatonic scale (sparse, sleepy)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_lofi_arrangement":
                 source = ast.unparse(node)
@@ -5008,7 +5021,7 @@ class TestSoulArrangement:
     def test_tool_signature_exists(self):
         """create_soul_arrangement is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -5017,7 +5030,7 @@ class TestSoulArrangement:
     def test_default_bpm_72(self):
         """Default BPM is 72 (classic slow soul)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_soul_arrangement":
                 args = node.args.args
@@ -5033,7 +5046,7 @@ class TestSoulArrangement:
     def test_default_root_C(self):
         """Default root is C (warm soul key)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_soul_arrangement":
                 source = ast.unparse(node)
@@ -5044,7 +5057,7 @@ class TestSoulArrangement:
     def test_gospel_changes(self):
         """Harmony uses I-IV-vi-V gospel changes"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_soul_arrangement":
                 source = ast.unparse(node)
@@ -5057,7 +5070,7 @@ class TestSoulArrangement:
     def test_gospel_drums(self):
         """Drums are gospel soul pattern (backbeat + ride)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_soul_arrangement":
                 source = ast.unparse(node)
@@ -5070,7 +5083,7 @@ class TestSoulArrangement:
     def test_four_tracks(self):
         """Arrangement uses 4 tracks: drums, bass, keys, horns"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_soul_arrangement":
                 source = ast.unparse(node)
@@ -5084,7 +5097,7 @@ class TestSoulArrangement:
     def test_delegates_to_notes_batch(self):
         """Creates notes via create_notes_batch"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_soul_arrangement":
                 source = ast.unparse(node)
@@ -5095,7 +5108,7 @@ class TestSoulArrangement:
     def test_soul_in_full_genre_pipeline(self):
         """soul is registered in create_full_genre_pipeline defaults + arrangement_fns"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_full_genre_pipeline":
                 source = ast.unparse(node)
@@ -5107,7 +5120,7 @@ class TestSoulArrangement:
     def test_bpm_range_validation(self):
         """BPM validated to 65-90 range"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_soul_arrangement":
                 source = ast.unparse(node)
@@ -5119,7 +5132,7 @@ class TestSoulArrangement:
     def test_walking_bass(self):
         """Bass is melodic walking (root → fifth → octave → walk)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_soul_arrangement":
                 source = ast.unparse(node)
@@ -5130,7 +5143,7 @@ class TestSoulArrangement:
     def test_horn_fills(self):
         """Horns have melodic fills at end of cycle"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_soul_arrangement":
                 source = ast.unparse(node)
@@ -5250,7 +5263,7 @@ class TestTranscribeDrums:
     def test_tool_signature_exists(self):
         """transcribe_drums is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -5259,7 +5272,7 @@ class TestTranscribeDrums:
     def test_tool_delegates_to_transcribe(self):
         """transcribe_drums tool calls _transcribe_drums internally"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_transcribe_drums":
                 source = ast.unparse(node)
@@ -5270,7 +5283,7 @@ class TestTranscribeDrums:
     def test_auto_bpm_detection(self):
         """When bpm=0, tool auto-detects BPM via _detect_bpm"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_transcribe_drums":
                 source = ast.unparse(node)
@@ -5372,7 +5385,7 @@ class TestTranscribeMelody:
     def test_tool_signature_exists(self):
         """transcribe_melody is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -5381,7 +5394,7 @@ class TestTranscribeMelody:
     def test_tool_delegates_to_transcribe(self):
         """transcribe_melody tool calls _transcribe_melody internally"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_transcribe_melody":
                 source = ast.unparse(node)
@@ -5392,7 +5405,7 @@ class TestTranscribeMelody:
     def test_auto_bpm_detection(self):
         """When bpm=0, tool auto-detects BPM"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_transcribe_melody":
                 source = ast.unparse(node)
@@ -5407,7 +5420,7 @@ class TestTranscribeAudio:
     def test_tool_signature_exists(self):
         """transcribe_audio is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -5416,7 +5429,7 @@ class TestTranscribeAudio:
     def test_delegates_to_both_transcribers(self):
         """transcribe_audio calls both _transcribe_drums and _transcribe_melody"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_transcribe_audio":
                 source = ast.unparse(node)
@@ -5428,7 +5441,7 @@ class TestTranscribeAudio:
     def test_auto_bpm_detection(self):
         """When bpm=0, auto-detects BPM via _detect_bpm"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_transcribe_audio":
                 source = ast.unparse(node)
@@ -5439,7 +5452,7 @@ class TestTranscribeAudio:
     def test_creates_notes_on_two_tracks(self):
         """Creates notes on drum_track and melody_track separately"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_transcribe_audio":
                 source = ast.unparse(node)
@@ -5452,7 +5465,7 @@ class TestTranscribeAudio:
     def test_returns_total_notes(self):
         """Returns total_notes = drum + melody"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_transcribe_audio":
                 source = ast.unparse(node)
@@ -5463,7 +5476,7 @@ class TestTranscribeAudio:
     def test_default_track_indices(self):
         """Default drum_track=0, melody_track=1"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_transcribe_audio":
                 args = node.args.args
@@ -5486,7 +5499,7 @@ class TestRnbArrangement:
     def test_tool_signature_exists(self):
         """create_rnb_arrangement is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -5495,7 +5508,7 @@ class TestRnbArrangement:
     def test_default_bpm_68(self):
         """Default BPM is 68 (modern R&B sweet spot)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_rnb_arrangement":
                 args = node.args.args
@@ -5511,7 +5524,7 @@ class TestRnbArrangement:
     def test_default_root_C(self):
         """Default root is C (dark R&B key)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_rnb_arrangement":
                 source = ast.unparse(node)
@@ -5522,7 +5535,7 @@ class TestRnbArrangement:
     def test_minor_key_progression(self):
         """Harmony uses i-VI-III-VII minor-key progression"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_rnb_arrangement":
                 source = ast.unparse(node)
@@ -5535,7 +5548,7 @@ class TestRnbArrangement:
     def test_half_time_drums(self):
         """Drums are half-time with triplet hi-hats (trap/R&B influence)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_rnb_arrangement":
                 source = ast.unparse(node)
@@ -5548,7 +5561,7 @@ class TestRnbArrangement:
     def test_sub_bass(self):
         """Bass is deep sub bass (long sustained root)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_rnb_arrangement":
                 source = ast.unparse(node)
@@ -5559,7 +5572,7 @@ class TestRnbArrangement:
     def test_vocal_style_lead(self):
         """Lead has vocal-style melodic phrases with blue notes"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_rnb_arrangement":
                 source = ast.unparse(node)
@@ -5571,7 +5584,7 @@ class TestRnbArrangement:
     def test_four_tracks(self):
         """Arrangement uses 4 tracks: drums, bass, chord, lead"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_rnb_arrangement":
                 source = ast.unparse(node)
@@ -5585,7 +5598,7 @@ class TestRnbArrangement:
     def test_delegates_to_notes_batch(self):
         """Creates notes via create_notes_batch"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_rnb_arrangement":
                 source = ast.unparse(node)
@@ -5596,7 +5609,7 @@ class TestRnbArrangement:
     def test_rnb_in_full_genre_pipeline(self):
         """rnb is registered in create_full_genre_pipeline defaults + arrangement_fns"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_full_genre_pipeline":
                 source = ast.unparse(node)
@@ -5608,7 +5621,7 @@ class TestRnbArrangement:
     def test_bpm_range_validation(self):
         """BPM validated to 55-85 range"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_rnb_arrangement":
                 source = ast.unparse(node)
@@ -5620,7 +5633,7 @@ class TestRnbArrangement:
     def test_rnb_in_genre_mix(self):
         """rnb is in apply_genre_mix valid_genres"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_apply_genre_mix":
                 source = ast.unparse(node)
@@ -5631,7 +5644,7 @@ class TestRnbArrangement:
     def test_rnb_in_humanization(self):
         """rnb is in apply_genre_humanization valid_genres"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_apply_genre_humanization":
                 source = ast.unparse(node)
@@ -5642,7 +5655,7 @@ class TestRnbArrangement:
     def test_rnb_in_arrangement_variation(self):
         """rnb is in create_arrangement_variation defaults + arrangement_fns"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_arrangement_variation":
                 source = ast.unparse(node)
@@ -5654,7 +5667,7 @@ class TestRnbArrangement:
     def test_rnb_in_song_with_variations(self):
         """rnb is in create_song_with_variations defaults"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_song_with_variations":
                 source = ast.unparse(node)
@@ -5669,7 +5682,7 @@ class TestScaleVelocity:
     def test_tool_signature_exists(self):
         """scale_velocity is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -5678,7 +5691,7 @@ class TestScaleVelocity:
     def test_has_5_modes(self):
         """Supports multiply, add, set, normalize, compress modes"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_scale_velocity":
                 source = ast.unparse(node)
@@ -5693,7 +5706,7 @@ class TestScaleVelocity:
     def test_default_mode_multiply(self):
         """Default mode is multiply"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_scale_velocity":
                 args = node.args.args
@@ -5711,7 +5724,7 @@ class TestScaleVelocity:
     def test_clamp_range_params(self):
         """Has min_velocity and max_velocity clamp params"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_scale_velocity":
                 source = ast.unparse(node)
@@ -5723,7 +5736,7 @@ class TestScaleVelocity:
     def test_validation_min_max(self):
         """Validates min_velocity <= max_velocity"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_scale_velocity":
                 source = ast.unparse(node)
@@ -5734,7 +5747,7 @@ class TestScaleVelocity:
     def test_uses_modify(self):
         """Uses h.modify() for box mutations"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_scale_velocity":
                 source = ast.unparse(node)
@@ -5745,7 +5758,7 @@ class TestScaleVelocity:
     def test_returns_velocity_stats(self):
         """Returns original and new velocity min/max/avg"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_scale_velocity":
                 source = ast.unparse(node)
@@ -5759,7 +5772,7 @@ class TestScaleVelocity:
     def test_compress_uses_midpoint(self):
         """Compress mode uses 0.5 midpoint formula"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_scale_velocity":
                 source = ast.unparse(node)
@@ -5771,7 +5784,7 @@ class TestScaleVelocity:
     def test_normalize_uses_current_max(self):
         """Normalize mode scales relative to current max velocity"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_scale_velocity":
                 source = ast.unparse(node)
@@ -5786,7 +5799,7 @@ class TestCopyNotesToTrack:
     def test_tool_signature_exists(self):
         """copy_notes_to_track is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -5795,7 +5808,7 @@ class TestCopyNotesToTrack:
     def test_has_transpose_param(self):
         """Supports transpose (semitone offset)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_copy_notes_to_track":
                 source = ast.unparse(node)
@@ -5807,7 +5820,7 @@ class TestCopyNotesToTrack:
     def test_has_time_offset(self):
         """Supports time_offset for echo/call-and-response"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_copy_notes_to_track":
                 source = ast.unparse(node)
@@ -5819,7 +5832,7 @@ class TestCopyNotesToTrack:
     def test_has_velocity_scale(self):
         """Supports velocity_scale for layer dynamics"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_copy_notes_to_track":
                 source = ast.unparse(node)
@@ -5831,7 +5844,7 @@ class TestCopyNotesToTrack:
     def test_has_source_and_dest_params(self):
         """Has source_unit_index, source_track_index, dest_track_index params"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_copy_notes_to_track":
                 args = [a.arg for a in node.args.args]
@@ -5844,7 +5857,7 @@ class TestCopyNotesToTrack:
     def test_uses_NoteEventBox_create(self):
         """Creates notes via NoteEventBox.create (not h.createNoteEvent)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_copy_notes_to_track":
                 source = ast.unparse(node)
@@ -5855,7 +5868,7 @@ class TestCopyNotesToTrack:
     def test_uses_modify(self):
         """Uses h.modify() for box mutations"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_copy_notes_to_track":
                 source = ast.unparse(node)
@@ -5866,7 +5879,7 @@ class TestCopyNotesToTrack:
     def test_clamps_pitch_to_midi_range(self):
         """Skips notes that fall outside 0-127 MIDI range"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_copy_notes_to_track":
                 source = ast.unparse(node)
@@ -5878,7 +5891,7 @@ class TestCopyNotesToTrack:
     def test_dest_unit_defaults_to_source(self):
         """dest_unit_index defaults to source_unit_index when -1"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_copy_notes_to_track":
                 source = ast.unparse(node)
@@ -5893,7 +5906,7 @@ class TestScaleDurations:
     def test_tool_signature_exists(self):
         """scale_durations is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -5902,7 +5915,7 @@ class TestScaleDurations:
     def test_has_5_modes(self):
         """Supports multiply, add, set, quantize, legato modes"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_scale_durations":
                 source = ast.unparse(node)
@@ -5917,7 +5930,7 @@ class TestScaleDurations:
     def test_default_mode_multiply(self):
         """Default mode is multiply"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_scale_durations":
                 args = node.args.args
@@ -5935,7 +5948,7 @@ class TestScaleDurations:
     def test_has_clamp_params(self):
         """Has min_duration and max_duration clamp params"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_scale_durations":
                 source = ast.unparse(node)
@@ -5947,7 +5960,7 @@ class TestScaleDurations:
     def test_uses_Quarter_ppqn(self):
         """Uses Quarter = 960 for PPQN conversion"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_scale_durations":
                 source = ast.unparse(node)
@@ -5959,7 +5972,7 @@ class TestScaleDurations:
     def test_uses_modify(self):
         """Uses h.modify() for box mutations"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_scale_durations":
                 source = ast.unparse(node)
@@ -5970,7 +5983,7 @@ class TestScaleDurations:
     def test_returns_duration_stats(self):
         """Returns original and new duration min/max/avg"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_scale_durations":
                 source = ast.unparse(node)
@@ -5982,7 +5995,7 @@ class TestScaleDurations:
     def test_legato_sorts_by_position(self):
         """Legato mode sorts notes by position"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_scale_durations":
                 source = ast.unparse(node)
@@ -5994,7 +6007,7 @@ class TestScaleDurations:
     def test_quantize_has_grid_map(self):
         """Quantize mode has grid map (16th/8th/quarter/half)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_scale_durations":
                 source = ast.unparse(node)
@@ -6012,7 +6025,7 @@ class TestGrooveTransfer:
     def test_tool_signature_exists(self):
         """groove_transfer is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -6021,7 +6034,7 @@ class TestGrooveTransfer:
     def test_has_source_and_dest_params(self):
         """Has source_unit_index, source_track_index, dest_unit_index, dest_track_index"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_groove_transfer":
                 arg_names = [a.arg for a in node.args.args]
@@ -6037,7 +6050,7 @@ class TestGrooveTransfer:
     def test_has_strength_params(self):
         """Has timing_strength and velocity_strength params (0-1)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_groove_transfer":
                 arg_names = [a.arg for a in node.args.args]
@@ -6049,7 +6062,7 @@ class TestGrooveTransfer:
     def test_has_groove_length_param(self):
         """Has groove_length param for cycle length in beats"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_groove_transfer":
                 arg_names = [a.arg for a in node.args.args]
@@ -6060,7 +6073,7 @@ class TestGrooveTransfer:
     def test_has_grid_param(self):
         """Has grid param for timing offset computation"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_groove_transfer":
                 arg_names = [a.arg for a in node.args.args]
@@ -6071,7 +6084,7 @@ class TestGrooveTransfer:
     def test_validates_strength_range(self):
         """Validates timing_strength and velocity_strength are 0-1"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_groove_transfer":
                 source = ast.unparse(node)
@@ -6083,7 +6096,7 @@ class TestGrooveTransfer:
     def test_builds_groove_template(self):
         """Builds a groove template with timing offsets and velocity ratios"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_groove_transfer":
                 source = ast.unparse(node)
@@ -6096,7 +6109,7 @@ class TestGrooveTransfer:
     def test_uses_modify_for_mutations(self):
         """Uses h.modify() for box mutations"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_groove_transfer":
                 source = ast.unparse(node)
@@ -6107,7 +6120,7 @@ class TestGrooveTransfer:
     def test_cycles_groove_by_modulo(self):
         """Groove cycles every groove_length beats (modulo arithmetic)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_groove_transfer":
                 source = ast.unparse(node)
@@ -6123,7 +6136,7 @@ class TestTimeWarpNotes:
     def test_tool_signature_exists(self):
         """time_warp_notes is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -6132,7 +6145,7 @@ class TestTimeWarpNotes:
     def test_has_warp_factor_param(self):
         """Has warp_factor param (0.5=half-time, 2.0=double-time)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_time_warp_notes":
                 arg_names = [a.arg for a in node.args.args]
@@ -6143,7 +6156,7 @@ class TestTimeWarpNotes:
     def test_has_origin_param(self):
         """Has origin param (start/zero)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_time_warp_notes":
                 arg_names = [a.arg for a in node.args.args]
@@ -6154,7 +6167,7 @@ class TestTimeWarpNotes:
     def test_default_warp_is_half_time(self):
         """Default warp_factor is 0.5 (half-time)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_time_warp_notes":
                 args = node.args.args
@@ -6172,7 +6185,7 @@ class TestTimeWarpNotes:
     def test_validates_warp_range(self):
         """Validates warp_factor is 0.1-8.0"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_time_warp_notes":
                 source = ast.unparse(node)
@@ -6185,7 +6198,7 @@ class TestTimeWarpNotes:
     def test_warps_both_position_and_duration(self):
         """Warps BOTH position and duration (unlike scale_durations which only does duration)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_time_warp_notes":
                 source = ast.unparse(node)
@@ -6198,7 +6211,7 @@ class TestTimeWarpNotes:
     def test_uses_modify_for_mutations(self):
         """Uses h.modify() for box mutations"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_time_warp_notes":
                 source = ast.unparse(node)
@@ -6209,7 +6222,7 @@ class TestTimeWarpNotes:
     def test_supports_all_regions(self):
         """Supports region_index=-1 for all regions on track"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_time_warp_notes":
                 source = ast.unparse(node)
@@ -6220,7 +6233,7 @@ class TestTimeWarpNotes:
     def test_returns_new_extent(self):
         """Returns new start/end PPQN positions"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_time_warp_notes":
                 source = ast.unparse(node)
@@ -6236,7 +6249,7 @@ class TestForceScaleNotes:
     def test_tool_signature_exists(self):
         """force_scale_notes is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -6245,7 +6258,7 @@ class TestForceScaleNotes:
     def test_has_root_note_and_scale_params(self):
         """Has root_note and scale params"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_force_scale_notes":
                 arg_names = [a.arg for a in node.args.args]
@@ -6257,7 +6270,7 @@ class TestForceScaleNotes:
     def test_has_direction_param(self):
         """Has direction param (nearest/up/down)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_force_scale_notes":
                 arg_names = [a.arg for a in node.args.args]
@@ -6268,7 +6281,7 @@ class TestForceScaleNotes:
     def test_has_preserve_octave_param(self):
         """Has preserve_octave param (True = stay in octave, False = allow octave jumps)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_force_scale_notes":
                 arg_names = [a.arg for a in node.args.args]
@@ -6279,7 +6292,7 @@ class TestForceScaleNotes:
     def test_default_root_is_C_major(self):
         """Default root_note='C', scale='major'"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_force_scale_notes":
                 args = node.args.args
@@ -6297,7 +6310,7 @@ class TestForceScaleNotes:
     def test_validates_root_note(self):
         """Validates root_note against note names"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_force_scale_notes":
                 source = ast.unparse(node)
@@ -6308,7 +6321,7 @@ class TestForceScaleNotes:
     def test_validates_scale_name(self):
         """Validates scale name against SCALE_INTERVALS"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_force_scale_notes":
                 source = ast.unparse(node)
@@ -6320,7 +6333,7 @@ class TestForceScaleNotes:
     def test_uses_modify_for_mutations(self):
         """Uses h.modify() for box mutations"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_force_scale_notes":
                 source = ast.unparse(node)
@@ -6331,7 +6344,7 @@ class TestForceScaleNotes:
     def test_modifies_pitch_values(self):
         """Modifies pitch.setValue on out-of-scale notes"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_force_scale_notes":
                 source = ast.unparse(node)
@@ -6343,7 +6356,7 @@ class TestForceScaleNotes:
     def test_returns_snapped_and_already_in_scale_counts(self):
         """Returns notes_snapped and notes_already_in_scale counts"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_force_scale_notes":
                 source = ast.unparse(node)
@@ -6359,7 +6372,7 @@ class TestIdentifyChords:
     def test_tool_signature_exists(self):
         """identify_chords is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -6368,7 +6381,7 @@ class TestIdentifyChords:
     def test_has_unit_and_track_params(self):
         """Has unit_index and track_index params (required)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_identify_chords":
                 arg_names = [a.arg for a in node.args.args]
@@ -6380,7 +6393,7 @@ class TestIdentifyChords:
     def test_has_group_tolerance_param(self):
         """Has group_tolerance param for temporal grouping"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_identify_chords":
                 arg_names = [a.arg for a in node.args.args]
@@ -6391,7 +6404,7 @@ class TestIdentifyChords:
     def test_has_min_notes_param(self):
         """Has min_notes param (default 3 = triad minimum)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_identify_chords":
                 arg_names = [a.arg for a in node.args.args]
@@ -6402,7 +6415,7 @@ class TestIdentifyChords:
     def test_uses_chord_intervals(self):
         """Uses CHORD_INTERVALS from music_theory"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_identify_chords":
                 source = ast.unparse(node)
@@ -6413,7 +6426,7 @@ class TestIdentifyChords:
     def test_groups_notes_by_temporal_overlap(self):
         """Groups notes by temporal overlap"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_identify_chords":
                 source = ast.unparse(node)
@@ -6425,7 +6438,7 @@ class TestIdentifyChords:
     def test_matches_pitch_class_sets(self):
         """Matches pitch class sets against chord templates"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_identify_chords":
                 source = ast.unparse(node)
@@ -6437,7 +6450,7 @@ class TestIdentifyChords:
     def test_handles_subset_matching(self):
         """Handles chords with extra notes (subset matching)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_identify_chords":
                 source = ast.unparse(node)
@@ -6448,7 +6461,7 @@ class TestIdentifyChords:
     def test_returns_chord_list_with_positions(self):
         """Returns chord list with time positions and chord names"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_identify_chords":
                 source = ast.unparse(node)
@@ -6464,7 +6477,7 @@ class TestDiatonicTransposeNotes:
     def test_tool_signature_exists(self):
         """diatonic_transpose_notes is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -6473,7 +6486,7 @@ class TestDiatonicTransposeNotes:
     def test_has_steps_param(self):
         """Has steps param (scale steps, not semitones)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_diatonic_transpose_notes":
                 arg_names = [a.arg for a in node.args.args]
@@ -6484,7 +6497,7 @@ class TestDiatonicTransposeNotes:
     def test_has_root_note_and_scale_params(self):
         """Has root_note and scale params"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_diatonic_transpose_notes":
                 arg_names = [a.arg for a in node.args.args]
@@ -6496,7 +6509,7 @@ class TestDiatonicTransposeNotes:
     def test_default_step_is_1(self):
         """Default steps is 1 (up one scale step)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_diatonic_transpose_notes":
                 args = node.args.args
@@ -6516,7 +6529,7 @@ class TestDiatonicTransposeNotes:
     def test_validates_nonzero_steps(self):
         """Validates steps != 0"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_diatonic_transpose_notes":
                 source = ast.unparse(node)
@@ -6527,7 +6540,7 @@ class TestDiatonicTransposeNotes:
     def test_uses_scale_intervals(self):
         """Uses SCALE_INTERVALS from music_theory"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_diatonic_transpose_notes":
                 source = ast.unparse(node)
@@ -6538,7 +6551,7 @@ class TestDiatonicTransposeNotes:
     def test_skips_out_of_scale_notes(self):
         """Skips notes that are not in the scale (doesn't force them in)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_diatonic_transpose_notes":
                 source = ast.unparse(node)
@@ -6549,7 +6562,7 @@ class TestDiatonicTransposeNotes:
     def test_handles_octave_wrapping(self):
         """Handles octave wrapping when shifting past scale boundaries"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_diatonic_transpose_notes":
                 source = ast.unparse(node)
@@ -6560,7 +6573,7 @@ class TestDiatonicTransposeNotes:
     def test_uses_modify_for_mutations(self):
         """Uses h.modify() for box mutations"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_diatonic_transpose_notes":
                 source = ast.unparse(node)
@@ -6571,7 +6584,7 @@ class TestDiatonicTransposeNotes:
     def test_returns_transposed_and_skipped_counts(self):
         """Returns notes_transposed and notes_skipped counts"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_diatonic_transpose_notes":
                 source = ast.unparse(node)
@@ -6587,7 +6600,7 @@ class TestBluesArrangement:
     def test_tool_signature_exists(self):
         """create_blues_arrangement is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -6596,7 +6609,7 @@ class TestBluesArrangement:
     def test_has_4_tracks(self):
         """Has drum_track, bass_track, chord_track, lead_track params"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_blues_arrangement":
                 arg_names = [a.arg for a in node.args.args]
@@ -6610,7 +6623,7 @@ class TestBluesArrangement:
     def test_default_bpm_is_120(self):
         """Default bpm is 120 (classic Chicago blues)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_blues_arrangement":
                 args = node.args.args
@@ -6628,7 +6641,7 @@ class TestBluesArrangement:
     def test_default_bars_is_12(self):
         """Default bars is 12 (one full blues chorus)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_blues_arrangement":
                 args = node.args.args
@@ -6644,7 +6657,7 @@ class TestBluesArrangement:
     def test_validates_bars_multiple_of_12(self):
         """Validates bars must be multiple of 12 (12-bar blues form)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_blues_arrangement":
                 source = ast.unparse(node)
@@ -6655,7 +6668,7 @@ class TestBluesArrangement:
     def test_has_12_bar_blues_form(self):
         """Contains the 12-bar blues form (I-IV-V)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_blues_arrangement":
                 source = ast.unparse(node)
@@ -6666,7 +6679,7 @@ class TestBluesArrangement:
     def test_has_dominant_7th_voicings(self):
         """Uses dominant 7th voicings (not triads)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_blues_arrangement":
                 source = ast.unparse(node)
@@ -6677,7 +6690,7 @@ class TestBluesArrangement:
     def test_has_blues_scale(self):
         """Uses blues scale (root, b3, 4, b5, 5, b7)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_blues_arrangement":
                 source = ast.unparse(node)
@@ -6688,7 +6701,7 @@ class TestBluesArrangement:
     def test_has_walking_bass(self):
         """Has walking bass (quarter notes, chord tone outline)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_blues_arrangement":
                 source = ast.unparse(node)
@@ -6700,7 +6713,7 @@ class TestBluesArrangement:
     def test_has_shuffle_drums(self):
         """Has shuffle drums (triplet hi-hats)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_blues_arrangement":
                 source = ast.unparse(node)
@@ -6710,15 +6723,13 @@ class TestBluesArrangement:
 
     def test_registered_in_genre_mix(self):
         """Blues is registered in apply_genre_mix valid_genres"""
-        import ast
-        _ = ast.parse(open("server.py").read())
+        _ = _SERVER_AST()
         source = open("server.py").read()
         assert '"blues"' in source
 
     def test_has_genre_mix_recipe(self):
         """Has a genre_mix recipe for blues"""
-        import ast
-        _ = ast.parse(open("server.py").read())
+        _ = _SERVER_AST()
         source = open("server.py").read()
         # Find the blues recipe in the recipes dict
         assert '"blues": {' in source or '"blues":{' in source
@@ -6730,7 +6741,7 @@ class TestExtractMotifs:
     def test_tool_signature_exists(self):
         """extract_motifs is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -6739,7 +6750,7 @@ class TestExtractMotifs:
     def test_has_7_params(self):
         """Has unit_index, track_index, region_index, min_motif_length, max_motif_length, min_repetitions, max_results"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_extract_motifs":
                 arg_names = [a.arg for a in node.args.args]
@@ -6756,7 +6767,7 @@ class TestExtractMotifs:
     def test_default_min_motif_length_is_3(self):
         """Default min_motif_length is 3"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_extract_motifs":
                 args = node.args.args
@@ -6772,7 +6783,7 @@ class TestExtractMotifs:
     def test_default_max_motif_length_is_8(self):
         """Default max_motif_length is 8"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_extract_motifs":
                 args = node.args.args
@@ -6788,7 +6799,7 @@ class TestExtractMotifs:
     def test_default_min_repetitions_is_2(self):
         """Default min_repetitions is 2"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_extract_motifs":
                 args = node.args.args
@@ -6804,7 +6815,7 @@ class TestExtractMotifs:
     def test_validates_min_motif_length(self):
         """Validates min_motif_length >= 2"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_extract_motifs":
                 source = ast.unparse(node)
@@ -6815,7 +6826,7 @@ class TestExtractMotifs:
     def test_validates_max_ge_min(self):
         """Validates max_motif_length >= min_motif_length"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_extract_motifs":
                 source = ast.unparse(node)
@@ -6826,7 +6837,7 @@ class TestExtractMotifs:
     def test_has_contour_classification(self):
         """Has contour type classification (ascending, descending, arch, etc.)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_extract_motifs":
                 source = ast.unparse(node)
@@ -6839,7 +6850,7 @@ class TestExtractMotifs:
     def test_has_significance_scoring(self):
         """Has significance scoring (repetitions * note_count)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_extract_motifs":
                 source = ast.unparse(node)
@@ -6850,7 +6861,7 @@ class TestExtractMotifs:
     def test_has_occurrences(self):
         """Returns occurrences with start positions and pitches"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_extract_motifs":
                 source = ast.unparse(node)
@@ -6862,7 +6873,7 @@ class TestExtractMotifs:
     def test_has_deduplication(self):
         """Has deduplication to avoid reporting sub-motifs of larger motifs"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_extract_motifs":
                 source = ast.unparse(node)
@@ -6873,7 +6884,7 @@ class TestExtractMotifs:
     def test_uses_interval_contour(self):
         """Uses interval contour (pitch differences) for matching, not absolute pitches"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_extract_motifs":
                 source = ast.unparse(node)
@@ -6890,7 +6901,7 @@ class TestAnalyzeSongStructure:
     def test_tool_signature_exists(self):
         """analyze_song_structure is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -6899,7 +6910,7 @@ class TestAnalyzeSongStructure:
     def test_has_2_params(self):
         """Has unit_index and bars_per_segment params"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_analyze_song_structure":
                 arg_names = [a.arg for a in node.args.args]
@@ -6911,7 +6922,7 @@ class TestAnalyzeSongStructure:
     def test_default_bars_per_segment_is_4(self):
         """Default bars_per_segment is 4"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_analyze_song_structure":
                 args = node.args.args
@@ -6927,7 +6938,7 @@ class TestAnalyzeSongStructure:
     def test_validates_bars_per_segment(self):
         """Validates bars_per_segment >= 2"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_analyze_song_structure":
                 source = ast.unparse(node)
@@ -6938,7 +6949,7 @@ class TestAnalyzeSongStructure:
     def test_has_density_classification(self):
         """Has density classification (sparse/low/medium/high/dense)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_analyze_song_structure":
                 source = ast.unparse(node)
@@ -6950,7 +6961,7 @@ class TestAnalyzeSongStructure:
     def test_has_segment_labels(self):
         """Has structural labels (intro/verse/chorus/bridge/outro/breakdown)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_analyze_song_structure":
                 source = ast.unparse(node)
@@ -6966,7 +6977,7 @@ class TestAnalyzeSongStructure:
     def test_has_energy_calculation(self):
         """Has energy calculation (density × velocity)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_analyze_song_structure":
                 source = ast.unparse(node)
@@ -6977,7 +6988,7 @@ class TestAnalyzeSongStructure:
     def test_has_form_string(self):
         """Returns a form string (e.g. 'intro → verse → chorus')"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_analyze_song_structure":
                 source = ast.unparse(node)
@@ -6988,7 +6999,7 @@ class TestAnalyzeSongStructure:
     def test_has_chorus_detection(self):
         """Has chorus detection (highest energy segment labeled as chorus)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_analyze_song_structure":
                 source = ast.unparse(node)
@@ -6999,7 +7010,7 @@ class TestAnalyzeSongStructure:
     def test_has_bar_features(self):
         """Computes per-bar features (density, pitch range, velocity, tracks)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_analyze_song_structure":
                 source = ast.unparse(node)
@@ -7013,7 +7024,7 @@ class TestAnalyzeSongStructure:
     def test_has_segmentation_logic(self):
         """Has segmentation logic that groups consecutive bars with similar density"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_analyze_song_structure":
                 source = ast.unparse(node)
@@ -7025,7 +7036,7 @@ class TestAnalyzeSongStructure:
     def test_returns_segment_bar_ranges(self):
         """Returns segments with start_bar and end_bar"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_analyze_song_structure":
                 source = ast.unparse(node)
@@ -7041,7 +7052,7 @@ class TestClassifyDrumPattern:
     def test_tool_signature_exists(self):
         """classify_drum_pattern is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -7050,7 +7061,7 @@ class TestClassifyDrumPattern:
     def test_has_3_params(self):
         """Has unit_index, track_index, region_index params"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_classify_drum_pattern":
                 arg_names = [a.arg for a in node.args.args]
@@ -7063,7 +7074,7 @@ class TestClassifyDrumPattern:
     def test_has_gm_drum_map(self):
         """Uses GM drum pitch map (36=kick, 38=snare, 42=hat, etc.)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_classify_drum_pattern":
                 source = ast.unparse(node)
@@ -7077,7 +7088,7 @@ class TestClassifyDrumPattern:
     def test_has_pattern_classifications(self):
         """Has all 8 pattern classifications"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_classify_drum_pattern":
                 source = ast.unparse(node)
@@ -7095,7 +7106,7 @@ class TestClassifyDrumPattern:
     def test_has_confidence_scoring(self):
         """Has confidence scoring for each pattern match"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_classify_drum_pattern":
                 source = ast.unparse(node)
@@ -7106,7 +7117,7 @@ class TestClassifyDrumPattern:
     def test_has_syncopation_analysis(self):
         """Has syncopation analysis (off-grid hits ratio)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_classify_drum_pattern":
                 source = ast.unparse(node)
@@ -7117,7 +7128,7 @@ class TestClassifyDrumPattern:
     def test_has_triplet_detection(self):
         """Has triplet/shuffle feel detection"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_classify_drum_pattern":
                 source = ast.unparse(node)
@@ -7128,7 +7139,7 @@ class TestClassifyDrumPattern:
     def test_has_velocity_analysis(self):
         """Has velocity analysis (avg velocity per drum type)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_classify_drum_pattern":
                 source = ast.unparse(node)
@@ -7141,7 +7152,7 @@ class TestClassifyDrumPattern:
     def test_has_per_bar_breakdown(self):
         """Has per-bar analysis breakdown"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_classify_drum_pattern":
                 source = ast.unparse(node)
@@ -7153,7 +7164,7 @@ class TestClassifyDrumPattern:
     def test_has_unknown_fallback(self):
         """Has unknown fallback when no pattern matches"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_classify_drum_pattern":
                 source = ast.unparse(node)
@@ -7164,7 +7175,7 @@ class TestClassifyDrumPattern:
     def test_has_best_match_sorting(self):
         """Sorts pattern matches by confidence and returns best match"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_classify_drum_pattern":
                 source = ast.unparse(node)
@@ -7176,7 +7187,7 @@ class TestClassifyDrumPattern:
     def test_has_hat_density_analysis(self):
         """Has hat density analysis for trap detection"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_classify_drum_pattern":
                 source = ast.unparse(node)
@@ -7192,7 +7203,7 @@ class TestCreateMotifVariations:
     def test_tool_signature_exists(self):
         """create_motif_variations is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -7201,7 +7212,7 @@ class TestCreateMotifVariations:
     def test_has_source_and_target_params(self):
         """Has source_unit, source_track, source_region and target params"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_motif_variations":
                 arg_names = [a.arg for a in node.args.args]
@@ -7217,7 +7228,7 @@ class TestCreateMotifVariations:
     def test_has_motif_selection_params(self):
         """Has start_note and note_count params for motif selection"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_motif_variations":
                 arg_names = [a.arg for a in node.args.args]
@@ -7229,7 +7240,7 @@ class TestCreateMotifVariations:
     def test_has_variation_type_param(self):
         """Has variation_type param"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_motif_variations":
                 arg_names = [a.arg for a in node.args.args]
@@ -7240,7 +7251,7 @@ class TestCreateMotifVariations:
     def test_supports_6_variation_types(self):
         """Supports all 6 classical variation types"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_motif_variations":
                 source = ast.unparse(node)
@@ -7256,7 +7267,7 @@ class TestCreateMotifVariations:
     def test_validates_note_count(self):
         """Validates note_count must be 2-16"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_motif_variations":
                 source = ast.unparse(node)
@@ -7267,7 +7278,7 @@ class TestCreateMotifVariations:
     def test_validates_variation_type(self):
         """Validates variation_type against allowed set"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_motif_variations":
                 source = ast.unparse(node)
@@ -7278,7 +7289,7 @@ class TestCreateMotifVariations:
     def test_has_sequence_shift(self):
         """Has sequence_shift param for sequence type"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_motif_variations":
                 arg_names = [a.arg for a in node.args.args]
@@ -7289,7 +7300,7 @@ class TestCreateMotifVariations:
     def test_has_augmentation_factor(self):
         """Has augmentation_factor param for aug/dim types"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_motif_variations":
                 arg_names = [a.arg for a in node.args.args]
@@ -7300,7 +7311,7 @@ class TestCreateMotifVariations:
     def test_has_fragment_count(self):
         """Has fragment_count param for fragmentation type"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_motif_variations":
                 arg_names = [a.arg for a in node.args.args]
@@ -7311,7 +7322,7 @@ class TestCreateMotifVariations:
     def test_uses_note_event_box_create(self):
         """Uses NoteEventBox.create for writing notes"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_motif_variations":
                 source = ast.unparse(node)
@@ -7322,7 +7333,7 @@ class TestCreateMotifVariations:
     def test_returns_variation_details(self):
         """Returns variation_type, source_motif, variation, and description"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_motif_variations":
                 source = ast.unparse(node)
@@ -7340,7 +7351,7 @@ class TestCountryArrangement:
     def test_tool_signature_exists(self):
         """create_country_arrangement is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -7349,7 +7360,7 @@ class TestCountryArrangement:
     def test_has_4_tracks(self):
         """Has drum_track, bass_track, chord_track, lead_track params"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_country_arrangement":
                 arg_names = [a.arg for a in node.args.args]
@@ -7363,7 +7374,7 @@ class TestCountryArrangement:
     def test_default_bpm_is_120(self):
         """Default bpm is 120 (classic country two-step)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_country_arrangement":
                 args = node.args.args
@@ -7379,7 +7390,7 @@ class TestCountryArrangement:
     def test_default_bars_is_8(self):
         """Default bars is 8 (one country verse)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_country_arrangement":
                 args = node.args.args
@@ -7395,7 +7406,7 @@ class TestCountryArrangement:
     def test_default_root_is_G(self):
         """Default root is G (most common country key)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_country_arrangement":
                 args = node.args.args
@@ -7411,7 +7422,7 @@ class TestCountryArrangement:
     def test_validates_bars_multiple_of_8(self):
         """Validates bars must be multiple of 8"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_country_arrangement":
                 source = ast.unparse(node)
@@ -7422,7 +7433,7 @@ class TestCountryArrangement:
     def test_has_country_form(self):
         """Contains the 8-bar country form (I-IV-V)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_country_arrangement":
                 source = ast.unparse(node)
@@ -7433,7 +7444,7 @@ class TestCountryArrangement:
     def test_has_major_triads(self):
         """Uses major triads (not 7ths like blues)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_country_arrangement":
                 source = ast.unparse(node)
@@ -7444,7 +7455,7 @@ class TestCountryArrangement:
     def test_has_major_pentatonic(self):
         """Uses major pentatonic scale for lead (root, 2, 3, 5, 6)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_country_arrangement":
                 source = ast.unparse(node)
@@ -7455,7 +7466,7 @@ class TestCountryArrangement:
     def test_has_boom_chick_guitar(self):
         """Has boom-chick guitar pattern (alternating bass + chord strum)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_country_arrangement":
                 source = ast.unparse(node)
@@ -7466,7 +7477,7 @@ class TestCountryArrangement:
     def test_has_root_five_bass(self):
         """Has root-five bass pattern"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_country_arrangement":
                 source = ast.unparse(node)
@@ -7486,7 +7497,7 @@ class TestMetalArrangement:
     def test_tool_signature_exists(self):
         """create_metal_arrangement is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -7495,7 +7506,7 @@ class TestMetalArrangement:
     def test_has_4_tracks(self):
         """Has drum_track, bass_track, chord_track, lead_track params"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_metal_arrangement":
                 arg_names = [a.arg for a in node.args.args]
@@ -7509,7 +7520,7 @@ class TestMetalArrangement:
     def test_default_bpm_is_160(self):
         """Default bpm is 160 (thrash metal)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_metal_arrangement":
                 args = node.args.args
@@ -7525,7 +7536,7 @@ class TestMetalArrangement:
     def test_default_root_is_E(self):
         """Default root is E (lowest guitar string, most common metal key)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_metal_arrangement":
                 args = node.args.args
@@ -7541,7 +7552,7 @@ class TestMetalArrangement:
     def test_default_velocity_is_085(self):
         """Default velocity is 0.85 (louder than other genres — metal is aggressive)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_metal_arrangement":
                 args = node.args.args
@@ -7557,7 +7568,7 @@ class TestMetalArrangement:
     def test_validates_bars_multiple_of_4(self):
         """Validates bars must be multiple of 4"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_metal_arrangement":
                 source = ast.unparse(node)
@@ -7568,7 +7579,7 @@ class TestMetalArrangement:
     def test_has_power_chords(self):
         """Uses power chords (root + fifth, not triads or 7ths)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_metal_arrangement":
                 source = ast.unparse(node)
@@ -7579,7 +7590,7 @@ class TestMetalArrangement:
     def test_has_phrygian_dominant(self):
         """Uses phrygian dominant scale (exotic metal sound)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_metal_arrangement":
                 source = ast.unparse(node)
@@ -7590,7 +7601,7 @@ class TestMetalArrangement:
     def test_has_double_kick_drums(self):
         """Has double kick drum pattern (16th notes on kick)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_metal_arrangement":
                 source = ast.unparse(node)
@@ -7601,7 +7612,7 @@ class TestMetalArrangement:
     def test_has_palm_muted_chugging(self):
         """Has palm-muted chugging pattern"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_metal_arrangement":
                 source = ast.unparse(node)
@@ -7612,7 +7623,7 @@ class TestMetalArrangement:
     def test_has_shred_lead(self):
         """Has shred lead guitar (minor pentatonic + natural minor)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_metal_arrangement":
                 source = ast.unparse(node)
@@ -7633,7 +7644,7 @@ class TestCreateHarmonyLine:
     def test_tool_signature_exists(self):
         """create_harmony_line is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -7642,7 +7653,7 @@ class TestCreateHarmonyLine:
     def test_has_source_and_target_params(self):
         """Has source_unit, source_track, source_region and target params"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_harmony_line":
                 arg_names = [a.arg for a in node.args.args]
@@ -7658,7 +7669,7 @@ class TestCreateHarmonyLine:
     def test_has_interval_param(self):
         """Has interval param for harmony interval selection"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_harmony_line":
                 arg_names = [a.arg for a in node.args.args]
@@ -7669,7 +7680,7 @@ class TestCreateHarmonyLine:
     def test_supports_5_intervals(self):
         """Supports 5 harmony intervals: third, sixth, fifth, fourth, octave"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_harmony_line":
                 source = ast.unparse(node)
@@ -7684,7 +7695,7 @@ class TestCreateHarmonyLine:
     def test_has_direction_param(self):
         """Has direction param (above/below)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_harmony_line":
                 arg_names = [a.arg for a in node.args.args]
@@ -7695,7 +7706,7 @@ class TestCreateHarmonyLine:
     def test_has_scale_and_root_params(self):
         """Has root_note and scale params for diatonic calculation"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_harmony_line":
                 arg_names = [a.arg for a in node.args.args]
@@ -7707,7 +7718,7 @@ class TestCreateHarmonyLine:
     def test_default_interval_is_third(self):
         """Default interval is 'third' (most common harmony)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_harmony_line":
                 args = node.args.args
@@ -7723,7 +7734,7 @@ class TestCreateHarmonyLine:
     def test_default_direction_is_below(self):
         """Default direction is 'below' (harmony typically below melody)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_harmony_line":
                 args = node.args.args
@@ -7739,7 +7750,7 @@ class TestCreateHarmonyLine:
     def test_has_velocity_scale(self):
         """Has velocity_scale param for harmony loudness control"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_harmony_line":
                 arg_names = [a.arg for a in node.args.args]
@@ -7750,7 +7761,7 @@ class TestCreateHarmonyLine:
     def test_uses_diatonic_intervals(self):
         """Uses diatonic intervals (scale steps, not semitones)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_harmony_line":
                 source = ast.unparse(node)
@@ -7761,7 +7772,7 @@ class TestCreateHarmonyLine:
     def test_validates_interval(self):
         """Validates interval against allowed set"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_harmony_line":
                 source = ast.unparse(node)
@@ -7772,7 +7783,7 @@ class TestCreateHarmonyLine:
     def test_uses_note_event_box_create(self):
         """Uses NoteEventBox.create for writing harmony notes"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_harmony_line":
                 source = ast.unparse(node)
@@ -7787,7 +7798,7 @@ class TestCreateVoiceLedProgression:
     def test_tool_signature_exists(self):
         """create_voice_led_progression is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -7796,7 +7807,7 @@ class TestCreateVoiceLedProgression:
     def test_has_progression_param(self):
         """Has progression param (hyphen-separated chord string)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_voice_led_progression":
                 arg_names = [a.arg for a in node.args.args]
@@ -7809,7 +7820,7 @@ class TestCreateVoiceLedProgression:
     def test_has_voice_range_param(self):
         """Has voice_range param for constraining voice spread"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_voice_led_progression":
                 arg_names = [a.arg for a in node.args.args]
@@ -7820,7 +7831,7 @@ class TestCreateVoiceLedProgression:
     def test_has_voice_leading_algorithm(self):
         """Contains voice leading logic: voicing generation + best-voice selection"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_voice_led_progression":
                 source = ast.unparse(node)
@@ -7832,7 +7843,7 @@ class TestCreateVoiceLedProgression:
     def test_computes_movement(self):
         """Reports voice movement and total movement"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_voice_led_progression":
                 source = ast.unparse(node)
@@ -7844,7 +7855,7 @@ class TestCreateVoiceLedProgression:
     def test_uses_notes_batch(self):
         """Delegates note creation to create_notes_batch (like create_chord_pads)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_voice_led_progression":
                 source = ast.unparse(node)
@@ -7855,7 +7866,7 @@ class TestCreateVoiceLedProgression:
     def test_parses_same_chord_format(self):
         """Parses the same hyphen-separated format as create_chord_pads"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_voice_led_progression":
                 source = ast.unparse(node)
@@ -7869,7 +7880,7 @@ class TestCreateVoiceLedProgression:
     def test_validates_inputs(self):
         """Validates progression, octave, velocity, voice_range bounds"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_voice_led_progression":
                 source = ast.unparse(node)
@@ -7881,7 +7892,7 @@ class TestCreateVoiceLedProgression:
     def test_default_progression_is_minor(self):
         """Default progression is Am-F-C-G (same as create_chord_pads)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_voice_led_progression":
                 args = node.args.args
@@ -7897,7 +7908,7 @@ class TestCreateVoiceLedProgression:
     def test_first_chord_is_root_position(self):
         """First chord voicing starts from root position"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_create_voice_led_progression":
                 source = ast.unparse(node)
@@ -8153,7 +8164,7 @@ class TestReharmonizeProgression:
     def test_tool_signature_exists(self):
         """reharmonize_progression is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -8162,7 +8173,7 @@ class TestReharmonizeProgression:
     def test_has_technique_param(self):
         """Has technique param with 5 substitution techniques"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_reharmonize_progression":
                 arg_names = [a.arg for a in node.args.args]
@@ -8179,7 +8190,7 @@ class TestReharmonizeProgression:
     def test_has_intensity_param(self):
         """Has intensity param (light/medium/heavy)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_reharmonize_progression":
                 arg_names = [a.arg for a in node.args.args]
@@ -8194,7 +8205,7 @@ class TestReharmonizeProgression:
     def test_has_target_chord_param(self):
         """Has target_chord param for selective substitution"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_reharmonize_progression":
                 arg_names = [a.arg for a in node.args.args]
@@ -8205,7 +8216,7 @@ class TestReharmonizeProgression:
     def test_returns_reharmonized_progression(self):
         """Returns reharmonized_progression string + chord_mapping"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_reharmonize_progression":
                 source = ast.unparse(node)
@@ -8314,7 +8325,7 @@ class TestReharmonizeProgression:
     def test_validates_technique(self):
         """Validates technique against allowed set"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_reharmonize_progression":
                 source = ast.unparse(node)
@@ -8326,7 +8337,7 @@ class TestReharmonizeProgression:
     def test_parses_progression_string(self):
         """Parses same hyphen-separated format as other progression tools"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_reharmonize_progression":
                 source = ast.unparse(node)
@@ -8338,7 +8349,7 @@ class TestReharmonizeProgression:
     def test_default_technique_is_tritone_sub(self):
         """Default technique is 'tritone_sub' (most common jazz substitution)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_reharmonize_progression":
                 args = node.args.args
@@ -8357,8 +8368,7 @@ class TestAddChordTension:
 
     def test_function_exists(self):
         import ast
-        with open("server.py") as f:
-            tree = ast.parse(f.read())
+        tree = _SERVER_AST()
         tools = [n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)
                  and n.name == "mcp_opendaw_add_chord_tension"]
         assert len(tools) == 1
@@ -8366,7 +8376,7 @@ class TestAddChordTension:
     def test_has_extension_param(self):
         """Has extension param with 7 options"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_add_chord_tension":
                 arg_names = [a.arg for a in node.args.args]
@@ -8379,7 +8389,7 @@ class TestAddChordTension:
     def test_extension_options(self):
         """Supports 9/b9/#9/11/#11/13/b13 extensions"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_add_chord_tension":
                 source = ast.unparse(node)
@@ -8396,7 +8406,7 @@ class TestAddChordTension:
     def test_validates_extension(self):
         """Validates extension against allowed values"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_add_chord_tension":
                 source = ast.unparse(node)
@@ -8407,7 +8417,7 @@ class TestAddChordTension:
     def test_extension_intervals(self):
         """Has correct semitone intervals for each extension"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_add_chord_tension":
                 source = ast.unparse(node)
@@ -8422,7 +8432,7 @@ class TestAddChordTension:
     def test_validates_octave(self):
         """octave must be 3-7"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_add_chord_tension":
                 source = ast.unparse(node)
@@ -8433,7 +8443,7 @@ class TestAddChordTension:
     def test_default_extension_is_9(self):
         """Default extension is '9'"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_add_chord_tension":
                 defaults = [ast.unparse(d) for d in node.args.defaults]
@@ -8444,7 +8454,7 @@ class TestAddChordTension:
     def test_complements_harmony_family(self):
         """add_chord_tension complements spread_voicing and invert_chord_notes"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -8455,7 +8465,7 @@ class TestAddChordTension:
     def test_param_count(self):
         """Has exactly 7 parameters"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_add_chord_tension":
                 assert len(node.args.args) == 7
@@ -8465,7 +8475,7 @@ class TestAddChordTension:
     def test_checks_existing_extension(self):
         """Checks if extension note already exists in chord"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_add_chord_tension":
                 source = ast.unparse(node)
@@ -8479,8 +8489,7 @@ class TestSpreadVoicing:
 
     def test_function_exists(self):
         import ast
-        with open("server.py") as f:
-            tree = ast.parse(f.read())
+        tree = _SERVER_AST()
         tools = [n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)
                  and n.name == "mcp_opendaw_spread_voicing"]
         assert len(tools) == 1
@@ -8488,7 +8497,7 @@ class TestSpreadVoicing:
     def test_has_mode_param(self):
         """Has mode param with 4 voicing options"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_spread_voicing":
                 arg_names = [a.arg for a in node.args.args]
@@ -8501,7 +8510,7 @@ class TestSpreadVoicing:
     def test_mode_options(self):
         """Supports open/close/drop2/drop3 modes"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_spread_voicing":
                 source = ast.unparse(node)
@@ -8515,7 +8524,7 @@ class TestSpreadVoicing:
     def test_validates_mode(self):
         """Validates mode against allowed values"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_spread_voicing":
                 source = ast.unparse(node)
@@ -8527,7 +8536,7 @@ class TestSpreadVoicing:
     def test_validates_spread_octaves(self):
         """spread_octaves must be 1-3"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_spread_voicing":
                 source = ast.unparse(node)
@@ -8538,7 +8547,7 @@ class TestSpreadVoicing:
     def test_default_mode_is_open(self):
         """Default mode is 'open'"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_spread_voicing":
                 source = ast.unparse(node)
@@ -8549,7 +8558,7 @@ class TestSpreadVoicing:
     def test_complements_invert_chord(self):
         """spread_voicing complements invert_chord_notes"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -8559,7 +8568,7 @@ class TestSpreadVoicing:
     def test_returns_original_and_new_pitches(self):
         """Returns original_pitches and new_pitches"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_spread_voicing":
                 source = ast.unparse(node)
@@ -8571,7 +8580,7 @@ class TestSpreadVoicing:
     def test_param_count(self):
         """Has exactly 6 parameters"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_spread_voicing":
                 assert len(node.args.args) == 6
@@ -8581,7 +8590,7 @@ class TestSpreadVoicing:
     def test_drop2_drops_second_highest(self):
         """drop2 mode drops 2nd highest note"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_spread_voicing":
                 source = ast.unparse(node)
@@ -8596,8 +8605,7 @@ class TestInvertChordNotes:
 
     def test_function_exists(self):
         import ast
-        with open("server.py") as f:
-            tree = ast.parse(f.read())
+        tree = _SERVER_AST()
         tools = [n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)
                  and n.name == "mcp_opendaw_invert_chord_notes"]
         assert len(tools) == 1
@@ -8686,7 +8694,7 @@ class TestDisplaceRhythm:
     def test_tool_signature_exists(self):
         """displace_rhythm is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -8695,7 +8703,7 @@ class TestDisplaceRhythm:
     def test_has_offset_and_mode_params(self):
         """Has offset (beats) and mode (shift/circular) params"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_displace_rhythm":
                 arg_names = [a.arg for a in node.args.args]
@@ -8707,7 +8715,7 @@ class TestDisplaceRhythm:
     def test_supports_two_modes(self):
         """Supports 'shift' and 'circular' modes"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_displace_rhythm":
                 source = ast.unparse(node)
@@ -8719,7 +8727,7 @@ class TestDisplaceRhythm:
     def test_validates_offset_range(self):
         """Validates offset is within -4.0 to 4.0 beats"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_displace_rhythm":
                 source = ast.unparse(node)
@@ -8732,7 +8740,7 @@ class TestDisplaceRhythm:
     def test_default_offset_is_sixteenth(self):
         """Default offset is 0.0625 (1/16 note) — most common displacement"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_displace_rhythm":
                 args = node.args.args
@@ -8748,7 +8756,7 @@ class TestDisplaceRhythm:
     def test_default_mode_is_shift(self):
         """Default mode is 'shift' (most intuitive)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_displace_rhythm":
                 args = node.args.args
@@ -8764,7 +8772,7 @@ class TestDisplaceRhythm:
     def test_offset_zero_returns_immediately(self):
         """offset=0 returns early with no-op message"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_displace_rhythm":
                 source = ast.unparse(node)
@@ -8776,7 +8784,7 @@ class TestDisplaceRhythm:
     def test_uses_bridge_evaluate(self):
         """Uses bridge.evaluate for DAW interaction"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_displace_rhythm":
                 source = ast.unparse(node)
@@ -8787,7 +8795,7 @@ class TestDisplaceRhythm:
     def test_circular_mode_wraps_around(self):
         """Circular mode uses modulo arithmetic for wrapping"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_displace_rhythm":
                 source = ast.unparse(node)
@@ -8798,7 +8806,7 @@ class TestDisplaceRhythm:
     def test_shift_mode_clamps_to_zero(self):
         """Shift mode clamps negative positions to 0"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_displace_rhythm":
                 source = ast.unparse(node)
@@ -8809,7 +8817,7 @@ class TestDisplaceRhythm:
     def test_converts_offset_to_ppqn(self):
         """Converts beat offset to PPQN (× 960)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_displace_rhythm":
                 source = ast.unparse(node)
@@ -8821,7 +8829,7 @@ class TestDisplaceRhythm:
     def test_reports_per_track_stats(self):
         """Reports per_track stats with notes_modified, offset, mode"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_displace_rhythm":
                 source = ast.unparse(node)
@@ -8834,7 +8842,7 @@ class TestDisplaceRhythm:
     def test_shift_mode_extends_region(self):
         """Shift mode extends region duration if notes go past the end"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_displace_rhythm":
                 source = ast.unparse(node)
@@ -8849,7 +8857,7 @@ class TestThinNotes:
     def test_tool_signature_exists(self):
         """thin_notes is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -8858,7 +8866,7 @@ class TestThinNotes:
     def test_has_strategy_param(self):
         """Has strategy param with 3 options"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_thin_notes":
                 arg_names = [a.arg for a in node.args.args]
@@ -8873,7 +8881,7 @@ class TestThinNotes:
     def test_has_interval_param(self):
         """Has interval param for 'interval' strategy"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_thin_notes":
                 arg_names = [a.arg for a in node.args.args]
@@ -8884,7 +8892,7 @@ class TestThinNotes:
     def test_has_velocity_threshold_param(self):
         """Has velocity_threshold param for 'velocity_threshold' strategy"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_thin_notes":
                 arg_names = [a.arg for a in node.args.args]
@@ -8895,7 +8903,7 @@ class TestThinNotes:
     def test_has_random_chance_param(self):
         """Has random_chance param for 'random' strategy"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_thin_notes":
                 arg_names = [a.arg for a in node.args.args]
@@ -8906,7 +8914,7 @@ class TestThinNotes:
     def test_has_preserve_strong_beats(self):
         """Has preserve_strong_beats param"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_thin_notes":
                 arg_names = [a.arg for a in node.args.args]
@@ -8917,7 +8925,7 @@ class TestThinNotes:
     def test_validates_strategy(self):
         """Validates strategy against allowed set"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_thin_notes":
                 source = ast.unparse(node)
@@ -8929,7 +8937,7 @@ class TestThinNotes:
     def test_validates_interval_range(self):
         """Validates interval is 2-16"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_thin_notes":
                 source = ast.unparse(node)
@@ -8940,7 +8948,7 @@ class TestThinNotes:
     def test_default_strategy_is_interval(self):
         """Default strategy is 'interval' (most predictable)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_thin_notes":
                 args = node.args.args
@@ -8956,7 +8964,7 @@ class TestThinNotes:
     def test_default_interval_is_2(self):
         """Default interval is 2 (halve note density)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_thin_notes":
                 args = node.args.args
@@ -8972,7 +8980,7 @@ class TestThinNotes:
     def test_reports_original_removed_remaining(self):
         """Reports original_count, removed, remaining per track"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_thin_notes":
                 source = ast.unparse(node)
@@ -8985,7 +8993,7 @@ class TestThinNotes:
     def test_uses_bridge_evaluate(self):
         """Uses bridge.evaluate for DAW interaction"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_thin_notes":
                 source = ast.unparse(node)
@@ -8996,7 +9004,7 @@ class TestThinNotes:
     def test_preserve_strong_beats_logic(self):
         """Preserve strong beats uses beat 1 and 3 (PPQN 0 and 1920)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_thin_notes":
                 source = ast.unparse(node)
@@ -9012,7 +9020,7 @@ class TestStrumNotes:
     def test_tool_signature_exists(self):
         """strum_notes is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -9021,7 +9029,7 @@ class TestStrumNotes:
     def test_has_direction_param(self):
         """Has direction param (down/up/random)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_strum_notes":
                 arg_names = [a.arg for a in node.args.args]
@@ -9036,7 +9044,7 @@ class TestStrumNotes:
     def test_has_speed_param(self):
         """Has speed param (time between strings in beats)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_strum_notes":
                 arg_names = [a.arg for a in node.args.args]
@@ -9047,7 +9055,7 @@ class TestStrumNotes:
     def test_has_jitter_param(self):
         """Has jitter param for humanization"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_strum_notes":
                 arg_names = [a.arg for a in node.args.args]
@@ -9058,7 +9066,7 @@ class TestStrumNotes:
     def test_validates_direction(self):
         """Validates direction against allowed set"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_strum_notes":
                 source = ast.unparse(node)
@@ -9070,7 +9078,7 @@ class TestStrumNotes:
     def test_validates_speed_range(self):
         """Validates speed is 0.005-0.5 beats"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_strum_notes":
                 source = ast.unparse(node)
@@ -9082,7 +9090,7 @@ class TestStrumNotes:
     def test_default_direction_is_down(self):
         """Default direction is 'down' (most natural for guitar)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_strum_notes":
                 args = node.args.args
@@ -9098,7 +9106,7 @@ class TestStrumNotes:
     def test_default_speed_is_thirty_second(self):
         """Default speed is 0.03125 (1/32 note — fast strum)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_strum_notes":
                 args = node.args.args
@@ -9114,7 +9122,7 @@ class TestStrumNotes:
     def test_groups_simultaneous_notes(self):
         """Groups notes by position tolerance for chord detection"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_strum_notes":
                 source = ast.unparse(node)
@@ -9126,7 +9134,7 @@ class TestStrumNotes:
     def test_reports_chord_groups_and_strummed(self):
         """Reports chord_groups and notes_strummed per track"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_strum_notes":
                 source = ast.unparse(node)
@@ -9138,7 +9146,7 @@ class TestStrumNotes:
     def test_uses_bridge_evaluate(self):
         """Uses bridge.evaluate for DAW interaction"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_strum_notes":
                 source = ast.unparse(node)
@@ -9149,7 +9157,7 @@ class TestStrumNotes:
     def test_converts_speed_to_ppqn(self):
         """Converts speed (beats) to PPQN (× 960)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_strum_notes":
                 source = ast.unparse(node)
@@ -9161,7 +9169,7 @@ class TestStrumNotes:
     def test_random_uses_fisher_yates(self):
         """Random direction uses Fisher-Yates shuffle"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_strum_notes":
                 source = ast.unparse(node)
@@ -9176,7 +9184,7 @@ class TestConstrainNoteRange:
     def test_tool_signature_exists(self):
         """constrain_note_range is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -9185,7 +9193,7 @@ class TestConstrainNoteRange:
     def test_has_min_max_pitch_params(self):
         """Has min_pitch and max_pitch params"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_constrain_note_range":
                 arg_names = [a.arg for a in node.args.args]
@@ -9197,7 +9205,7 @@ class TestConstrainNoteRange:
     def test_has_mode_param(self):
         """Has mode param (clamp/octave_wrap)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_constrain_note_range":
                 arg_names = [a.arg for a in node.args.args]
@@ -9211,7 +9219,7 @@ class TestConstrainNoteRange:
     def test_validates_pitch_range(self):
         """Validates min_pitch and max_pitch are 0-127"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_constrain_note_range":
                 source = ast.unparse(node)
@@ -9223,7 +9231,7 @@ class TestConstrainNoteRange:
     def test_validates_min_less_than_max(self):
         """Validates min_pitch < max_pitch"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_constrain_note_range":
                 source = ast.unparse(node)
@@ -9234,7 +9242,7 @@ class TestConstrainNoteRange:
     def test_default_mode_is_clamp(self):
         """Default mode is 'clamp' (simpler, safer)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_constrain_note_range":
                 args = node.args.args
@@ -9250,7 +9258,7 @@ class TestConstrainNoteRange:
     def test_default_range_is_full_midi(self):
         """Default range is 0-127 (full MIDI range = no-op)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_constrain_note_range":
                 args = node.args.args
@@ -9272,7 +9280,7 @@ class TestConstrainNoteRange:
     def test_octave_wrap_shifts_by_12(self):
         """Octave wrap mode shifts by 12 semitones"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_constrain_note_range":
                 source = ast.unparse(node)
@@ -9284,7 +9292,7 @@ class TestConstrainNoteRange:
     def test_octave_wrap_handles_small_range(self):
         """Octave wrap falls back to clamp when range < 12 semitones"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_constrain_note_range":
                 source = ast.unparse(node)
@@ -9295,7 +9303,7 @@ class TestConstrainNoteRange:
     def test_reports_clamped_and_wrapped(self):
         """Reports notes_adjusted, clamped, wrapped per track"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_constrain_note_range":
                 source = ast.unparse(node)
@@ -9308,7 +9316,7 @@ class TestConstrainNoteRange:
     def test_uses_bridge_evaluate(self):
         """Uses bridge.evaluate for DAW interaction"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_constrain_note_range":
                 source = ast.unparse(node)
@@ -9319,7 +9327,7 @@ class TestConstrainNoteRange:
     def test_lists_instrument_ranges_in_docstring(self):
         """Docstring lists common instrument ranges"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_constrain_note_range":
                 source = ast.unparse(node)
@@ -9347,8 +9355,7 @@ class TestRandomizeNoteChance:
 
     def test_function_exists(self):
         import ast
-        with open("server.py") as f:
-            tree = ast.parse(f.read())
+        tree = _SERVER_AST()
         tools = [n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)
                  and n.name == "mcp_opendaw_randomize_note_chance"]
         assert len(tools) == 1
@@ -9356,7 +9363,7 @@ class TestRandomizeNoteChance:
     def test_has_mode_param(self):
         """Has mode param with 5 distribution options"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_randomize_note_chance":
                 arg_names = [a.arg for a in node.args.args]
@@ -9370,7 +9377,7 @@ class TestRandomizeNoteChance:
     def test_mode_options(self):
         """Supports uniform/decreasing/increasing/sparse/binary modes"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_randomize_note_chance":
                 source = ast.unparse(node)
@@ -9385,7 +9392,7 @@ class TestRandomizeNoteChance:
     def test_validates_min_max_chance(self):
         """min_chance and max_chance must be 0-100"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_randomize_note_chance":
                 source = ast.unparse(node)
@@ -9397,7 +9404,7 @@ class TestRandomizeNoteChance:
     def test_validates_min_le_max(self):
         """min_chance cannot exceed max_chance"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_randomize_note_chance":
                 source = ast.unparse(node)
@@ -9408,7 +9415,7 @@ class TestRandomizeNoteChance:
     def test_has_seeded_prng(self):
         """Uses seeded PRNG (mulberry32) for reproducibility"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_randomize_note_chance":
                 source = ast.unparse(node)
@@ -9419,7 +9426,7 @@ class TestRandomizeNoteChance:
     def test_sets_chance_field(self):
         """Sets n.box.chance on each note"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_randomize_note_chance":
                 source = ast.unparse(node)
@@ -9430,7 +9437,7 @@ class TestRandomizeNoteChance:
     def test_default_mode_is_uniform(self):
         """Default mode is 'uniform'"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_randomize_note_chance":
                 source = ast.unparse(node)
@@ -9444,7 +9451,7 @@ class TestRandomizeNoteChance:
     def test_param_count(self):
         """Has exactly 7 parameters"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_randomize_note_chance":
                 assert len(node.args.args) == 7
@@ -9454,7 +9461,7 @@ class TestRandomizeNoteChance:
     def test_complements_humanize_family(self):
         """randomize_note_chance complements humanize_notes and humanize_pitch"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -9469,7 +9476,7 @@ class TestHumanizePitch:
     def test_tool_signature_exists(self):
         """humanize_pitch is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -9478,7 +9485,7 @@ class TestHumanizePitch:
     def test_has_cents_depth_param(self):
         """Has cents_depth param with range validation"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_humanize_pitch":
                 arg_names = [a.arg for a in node.args.args]
@@ -9491,7 +9498,7 @@ class TestHumanizePitch:
     def test_cents_depth_validation(self):
         """cents_depth must be 0-50"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_humanize_pitch":
                 source = ast.unparse(node)
@@ -9502,7 +9509,7 @@ class TestHumanizePitch:
     def test_bias_validation(self):
         """bias must be -20 to +20"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_humanize_pitch":
                 source = ast.unparse(node)
@@ -9514,7 +9521,7 @@ class TestHumanizePitch:
     def test_has_seeded_prng(self):
         """Uses seeded PRNG (mulberry32) for reproducibility"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_humanize_pitch":
                 source = ast.unparse(node)
@@ -9526,7 +9533,7 @@ class TestHumanizePitch:
     def test_sets_cent_field(self):
         """Sets n.box.cent on each note"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_humanize_pitch":
                 source = ast.unparse(node)
@@ -9537,7 +9544,7 @@ class TestHumanizePitch:
     def test_clamps_to_50_cents(self):
         """Clamps cent values to -50/+50 range"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_humanize_pitch":
                 source = ast.unparse(node)
@@ -9548,7 +9555,7 @@ class TestHumanizePitch:
     def test_complements_humanize_notes(self):
         """humanize_pitch complements humanize_notes (which does velocity/timing)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -9558,7 +9565,7 @@ class TestHumanizePitch:
     def test_default_cents_depth_is_5(self):
         """Default cents_depth is 5.0 (natural intonation)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_humanize_pitch":
                 for default in node.args.defaults:
@@ -9575,7 +9582,7 @@ class TestHumanizePitch:
     def test_param_count(self):
         """Has exactly 6 parameters"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_humanize_pitch":
                 assert len(node.args.args) == 6
@@ -9589,7 +9596,7 @@ class TestSetArticulation:
     def test_tool_signature_exists(self):
         """set_articulation is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -9598,7 +9605,7 @@ class TestSetArticulation:
     def test_has_articulation_param(self):
         """Has articulation param with 3 options"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_set_articulation":
                 arg_names = [a.arg for a in node.args.args]
@@ -9613,7 +9620,7 @@ class TestSetArticulation:
     def test_has_staccato_ratio_param(self):
         """Has staccato_ratio param for staccato control"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_set_articulation":
                 arg_names = [a.arg for a in node.args.args]
@@ -9624,7 +9631,7 @@ class TestSetArticulation:
     def test_has_micro_gap_param(self):
         """Has micro_gap param for legato separation"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_set_articulation":
                 arg_names = [a.arg for a in node.args.args]
@@ -9635,7 +9642,7 @@ class TestSetArticulation:
     def test_validates_articulation(self):
         """Validates articulation against allowed set"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_set_articulation":
                 source = ast.unparse(node)
@@ -9647,7 +9654,7 @@ class TestSetArticulation:
     def test_validates_staccato_ratio(self):
         """Validates staccato_ratio is 0.1-0.9"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_set_articulation":
                 source = ast.unparse(node)
@@ -9659,7 +9666,7 @@ class TestSetArticulation:
     def test_default_articulation_is_legato(self):
         """Default articulation is 'legato' (most common use case)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_set_articulation":
                 args = node.args.args
@@ -9675,7 +9682,7 @@ class TestSetArticulation:
     def test_default_staccato_ratio_is_half(self):
         """Default staccato_ratio is 0.5 (half the available time)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_set_articulation":
                 args = node.args.args
@@ -9691,7 +9698,7 @@ class TestSetArticulation:
     def test_groups_notes_by_position(self):
         """Groups notes by position to handle chords as units"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_set_articulation":
                 source = ast.unparse(node)
@@ -9703,7 +9710,7 @@ class TestSetArticulation:
     def test_reports_position_groups(self):
         """Reports position_groups count per track"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_set_articulation":
                 source = ast.unparse(node)
@@ -9715,7 +9722,7 @@ class TestSetArticulation:
     def test_uses_bridge_evaluate(self):
         """Uses bridge.evaluate for DAW interaction"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_set_articulation":
                 source = ast.unparse(node)
@@ -9726,7 +9733,7 @@ class TestSetArticulation:
     def test_legato_extends_to_next_note(self):
         """Legato logic: newDur = available - gap"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_set_articulation":
                 source = ast.unparse(node)
@@ -9737,7 +9744,7 @@ class TestSetArticulation:
     def test_staccato_shortens_by_ratio(self):
         """Staccato logic: newDur = available * staccato_ratio"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_set_articulation":
                 source = ast.unparse(node)
@@ -9752,7 +9759,7 @@ class TestGenerateMelody:
     def test_tool_signature_exists(self):
         """generate_melody is a valid MCP tool"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         tool_names = [n.name for n in ast.walk(tree)
                       if isinstance(n, ast.AsyncFunctionDef)
                       and n.name.startswith("mcp_opendaw_")]
@@ -9761,7 +9768,7 @@ class TestGenerateMelody:
     def test_has_root_and_scale_params(self):
         """Has root and scale params"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_generate_melody":
                 arg_names = [a.arg for a in node.args.args]
@@ -9773,7 +9780,7 @@ class TestGenerateMelody:
     def test_has_contour_param(self):
         """Has contour param with 6 shapes"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_generate_melody":
                 arg_names = [a.arg for a in node.args.args]
@@ -9791,7 +9798,7 @@ class TestGenerateMelody:
     def test_has_rhythm_param(self):
         """Has rhythm param with 5 patterns"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_generate_melody":
                 arg_names = [a.arg for a in node.args.args]
@@ -9808,7 +9815,7 @@ class TestGenerateMelody:
     def test_has_rest_probability_param(self):
         """Has rest_probability param"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_generate_melody":
                 arg_names = [a.arg for a in node.args.args]
@@ -9819,7 +9826,7 @@ class TestGenerateMelody:
     def test_validates_root_against_note_to_pitch(self):
         """Validates root using NOTE_TO_PITCH"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_generate_melody":
                 source = ast.unparse(node)
@@ -9831,7 +9838,7 @@ class TestGenerateMelody:
     def test_validates_scale_against_scale_intervals(self):
         """Validates scale using SCALE_INTERVALS"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_generate_melody":
                 source = ast.unparse(node)
@@ -9842,7 +9849,7 @@ class TestGenerateMelody:
     def test_default_contour_is_arch(self):
         """Default contour is 'arch' (classic A-section shape)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_generate_melody":
                 args = node.args.args
@@ -9858,7 +9865,7 @@ class TestGenerateMelody:
     def test_default_rhythm_is_mixed(self):
         """Default rhythm is 'mixed' (most musical)"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_generate_melody":
                 args = node.args.args
@@ -9874,7 +9881,7 @@ class TestGenerateMelody:
     def test_uses_weighted_random_selection(self):
         """Uses weighted random selection for pitch picking"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_generate_melody":
                 source = ast.unparse(node)
@@ -9886,7 +9893,7 @@ class TestGenerateMelody:
     def test_uses_create_notes_batch(self):
         """Delegates note creation to create_notes_batch"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_generate_melody":
                 source = ast.unparse(node)
@@ -9897,7 +9904,7 @@ class TestGenerateMelody:
     def test_reports_pitch_range(self):
         """Reports pitch_range (min/max) in output"""
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and node.name == "mcp_opendaw_generate_melody":
                 source = ast.unparse(node)
@@ -9930,8 +9937,7 @@ class TestMoveNotes:
 
     def test_function_exists(self):
         import ast
-        with open("server.py") as f:
-            tree = ast.parse(f.read())
+        tree = _SERVER_AST()
         tools = [n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)
                  and n.name == "mcp_opendaw_move_notes"]
         assert len(tools) == 1, "move_notes should be defined once"
@@ -9996,8 +10002,7 @@ class TestMoveNotes:
     def test_move_vs_copy_distinction(self):
         """move_notes is distinct from copy_notes_to_track"""
         import ast
-        with open("server.py") as f:
-            tree = ast.parse(f.read())
+        tree = _SERVER_AST()
         move = [n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)
                 and n.name == "mcp_opendaw_move_notes"]
         copy = [n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)
@@ -10012,7 +10017,7 @@ class TestDoubleMelody:
 
     def test_function_exists(self):
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         names = [n.name for n in ast.walk(tree)
                  if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")]
         assert "mcp_opendaw_double_melody" in names
@@ -10171,7 +10176,7 @@ class TestSplitNoteRegion:
 
     def test_function_exists(self):
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         names = [n.name for n in ast.walk(tree)
                  if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")]
         assert "mcp_opendaw_split_note_region" in names
@@ -10314,7 +10319,7 @@ class TestMergeNoteRegions:
 
     def test_function_exists(self):
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         names = [n.name for n in ast.walk(tree)
                  if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")]
         assert "mcp_opendaw_merge_note_regions" in names
@@ -10445,7 +10450,7 @@ class TestFilterNotes:
 
     def test_function_exists(self):
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         names = [n.name for n in ast.walk(tree)
                  if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")]
         assert "mcp_opendaw_filter_notes" in names
@@ -10610,7 +10615,7 @@ class TestNoteStats:
 
     def test_function_exists(self):
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         names = [n.name for n in ast.walk(tree)
                  if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")]
         assert "mcp_opendaw_note_stats" in names
@@ -10737,7 +10742,7 @@ class TestAccentBeats:
 
     def test_function_exists(self):
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         names = [n.name for n in ast.walk(tree)
                  if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")]
         assert "mcp_opendaw_accent_beats" in names
@@ -10869,7 +10874,7 @@ class TestAnalyzeMelody:
 
     def test_function_exists(self):
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         names = [n.name for n in ast.walk(tree)
                  if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")]
         assert "mcp_opendaw_analyze_melody" in names
@@ -11016,7 +11021,7 @@ class TestExtractRhythm:
 
     def test_function_exists(self):
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         names = [n.name for n in ast.walk(tree)
                  if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")]
         assert "mcp_opendaw_extract_rhythm" in names
@@ -11137,7 +11142,7 @@ class TestApplyRhythmPattern:
 
     def test_function_exists(self):
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         names = [n.name for n in ast.walk(tree)
                  if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")]
         assert "mcp_opendaw_apply_rhythm_pattern" in names
@@ -11281,7 +11286,7 @@ class TestDetectScaleFromNotes:
 
     def test_function_exists(self):
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         names = [n.name for n in ast.walk(tree)
                  if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")]
         assert "mcp_opendaw_detect_scale_from_notes" in names
@@ -11426,7 +11431,7 @@ class TestAnalyzeHarmonicRhythm:
 
     def test_function_exists(self):
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         names = [n.name for n in ast.walk(tree)
                  if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")]
         assert "mcp_opendaw_analyze_harmonic_rhythm" in names
@@ -11530,7 +11535,7 @@ class TestMapVelocityByPitch:
 
     def test_function_exists(self):
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         names = [n.name for n in ast.walk(tree)
                  if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")]
         assert "mcp_opendaw_map_velocity_by_pitch" in names
@@ -11641,7 +11646,7 @@ class TestBalanceTrackVelocities:
 
     def test_function_exists(self):
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         names = [n.name for n in ast.walk(tree)
                  if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")]
         assert "mcp_opendaw_balance_track_velocities" in names
@@ -11770,8 +11775,7 @@ class TestApplyVelocityLfo:
 
     def test_function_exists(self):
         import ast
-        with open("server.py") as f:
-            tree = ast.parse(f.read())
+        tree = _SERVER_AST()
         tools = [n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)
                  and n.name == "mcp_opendaw_apply_velocity_lfo"]
         assert len(tools) == 1
@@ -11969,8 +11973,7 @@ class TestCreateRatchet:
 
     def test_function_exists(self):
         import ast
-        with open("server.py") as f:
-            tree = ast.parse(f.read())
+        tree = _SERVER_AST()
         tools = [n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)
                  and n.name == "mcp_opendaw_create_ratchet"]
         assert len(tools) == 1
@@ -12069,7 +12072,7 @@ class TestCreateMidiEcho:
 
     def test_function_exists(self):
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         names = [n.name for n in ast.walk(tree)
                  if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")]
         assert "mcp_opendaw_create_midi_echo" in names
@@ -12194,7 +12197,7 @@ class TestRepeatNotes:
 
     def test_function_exists(self):
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         names = [n.name for n in ast.walk(tree)
                  if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")]
         assert "mcp_opendaw_repeat_notes" in names
@@ -12310,7 +12313,7 @@ class TestSubdivideNotes:
 
     def test_function_exists(self):
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         names = [n.name for n in ast.walk(tree)
                  if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")]
         assert "mcp_opendaw_subdivide_notes" in names
@@ -12461,7 +12464,7 @@ class TestMergeConsecutiveNotes:
 
     def test_function_exists(self):
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         names = [n.name for n in ast.walk(tree)
                  if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")]
         assert "mcp_opendaw_merge_consecutive_notes" in names
@@ -12582,7 +12585,7 @@ class TestRotateNotes:
 
     def test_function_exists(self):
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         names = [n.name for n in ast.walk(tree)
                  if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")]
         assert "mcp_opendaw_rotate_notes" in names
@@ -12717,7 +12720,7 @@ class TestRandomizeNoteDurations:
 
     def test_function_exists(self):
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         names = [n.name for n in ast.walk(tree)
                  if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")]
         assert "mcp_opendaw_randomize_note_durations" in names
@@ -12850,7 +12853,7 @@ class TestExpandIntervals:
 
     def test_function_exists(self):
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         names = [n.name for n in ast.walk(tree)
                  if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")]
         assert "mcp_opendaw_expand_intervals" in names
@@ -12979,7 +12982,7 @@ class TestInsertRests:
 
     def test_function_exists(self):
         import ast
-        tree = ast.parse(open("server.py").read())
+        tree = _SERVER_AST()
         names = [n.name for n in ast.walk(tree)
                  if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")]
         assert "mcp_opendaw_insert_rests" in names

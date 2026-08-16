@@ -482,6 +482,15 @@ def _detect_key(channels: list, sample_rate: int) -> dict:
     # 1. Mix to mono
     mono = [sum(channels[c][i] for c in range(n_ch)) / n_ch for i in range(n_frames)]
 
+    # Analysis decimation: the chroma band tops out at 2 kHz, so sample rates
+    # above ~11 kHz are wasted FFT work (librosa-style downsample). Two-point
+    # averaging per stage keeps the 55–2000 Hz band intact.
+    eff_sr = sample_rate
+    while eff_sr > 16000 and len(mono) > 4096 * 4:
+        mono = [(mono[i] + mono[i + 1]) * 0.5 for i in range(0, len(mono) - 1, 2)]
+        eff_sr //= 2
+    n_frames = len(mono)
+
     # 2. STFT parameters
     fft_size = 4096
     hop_size = fft_size // 4  # 75% overlap
@@ -501,7 +510,7 @@ def _detect_key(channels: list, sample_rate: int) -> dict:
     half = fft_size // 2
     pc_bins = []
     for k in range(1, half):
-        freq = k * sample_rate / fft_size
+        freq = k * eff_sr / fft_size
         if freq < 55.0 or freq > 2000.0:
             continue  # Skip sub-bass noise and harsh highs
         pc_bins.append((k, int(round(69 + 12 * _m.log2(freq / 440.0))) % 12))
