@@ -1200,7 +1200,7 @@ Returns the unit_index and track_index for use with place_audio_region.
     return _wrap_eval(result)
 
 @mcp.tool()
-async def mcp_opendaw_create_synth_track(name: str, synth_type: str) -> str:
+async def mcp_opendaw_create_synth_track(name: str, synth_type: str, soundfont_uuid: str = "") -> str:
     """Create a new instrument audio unit with a synthesizer device and a note track.
 
 Unlike create_instrument_track (which creates a Tape device for audio playback),
@@ -1209,12 +1209,14 @@ this creates a MIDI synthesizer that responds to notes from create_note.
 synth_type: 'vaporisateur' (subtractive synth, default), 'nano' (simple synth),
             'soundfont' (SF2 player, needs sample), 'apparat' (FM synth).
 name: Display name for the instrument.
+soundfont_uuid: For synth_type='soundfont' — uuid returned by load_soundfont.
 
 Returns unit_index and track_index for use with create_note.
 """
     factory_key = synth_type.capitalize() if synth_type else "Vaporisateur"
     safe_name = name.replace('"', '').replace('\\', '').replace("'", "")
     safe_synth_type = synth_type.replace('"', '').replace('\\', '').replace("'", "")
+    safe_sf_uuid = soundfont_uuid.replace('"', '').replace('\\', '').replace("'", "")
     result = await bridge.evaluate(f"""() => {{
         const h = window.DAW_HELPERS;
         const AudioUnitBox = window.DAW_AudioUnitBox;
@@ -1251,6 +1253,26 @@ Returns unit_index and track_index for use with create_note.
             const icon = IconSymbol.Piano;
             synthDevice = factory.create(h.boxGraph, instrumentAU.input, "{safe_name}", icon);
 
+            // Wire a loaded soundfont into a Soundfont device (file + preset 0).
+            // SoundfontFileBox is created here (not in load_soundfont): the graph
+            // rejects a dangling file box — device.file.refer must land same txn.
+            if ("{factory_key}" === "Soundfont" && "{safe_sf_uuid}" !== "") {{
+                const target = "{safe_sf_uuid}";
+                const SoundfontFileBox = window.DAW_SoundfontFileBox;
+                if (!SoundfontFileBox) throw new Error("DAW_SoundfontFileBox not loaded");
+                let fileBox = null;
+                for (const box of h.boxGraph.boxes()) {{
+                    if (box.constructor?.name === "SoundfontFileBox"
+                        && window.DAW_UUID.toString(box.address) === target) {{ fileBox = box; break; }}
+                }}
+                if (!fileBox) {{
+                    fileBox = SoundfontFileBox.create(h.boxGraph, window.DAW_UUID.parse(target),
+                        box => box.fileName.setValue("{safe_name}"));
+                }}
+                synthDevice.file.refer(fileBox);
+                synthDevice.presetIndex.setValue(0);
+            }}
+
             // Create note track on the instrument AU
             trackBox = h.api.createNoteTrack(instrumentAU);
         }});
@@ -1267,10 +1289,61 @@ Returns unit_index and track_index for use with create_note.
             track_index: trackIndex >= 0 ? trackIndex : 0,
             synth_type: "{safe_synth_type}",
             synth_class: synthDevice.constructor?.name,
+            soundfont_uuid: "{safe_sf_uuid}" || null,
             instrument_au: String(instrumentAU.address),
             synth_device: String(synthDevice.address),
             track_box: String(trackBox.address),
         }};
+    }}""")
+    return _wrap_eval(result)
+
+@mcp.tool()
+async def mcp_opendaw_load_soundfont(file_path: str, name: str) -> str:
+    """Load an SF2 soundfont into the browser's soundfont storage (OPFS).
+
+Mirrors the app's own import layout (soundfont/<sha256-uuid>/soundfont.sf2)
+so the Soundfont device's loader chain resolves it on demand.
+
+file_path: Absolute path to a .sf2 file on disk.
+name: Display name (also used for the project SoundfontFileBox).
+
+Returns the soundfont uuid — pass it to create_synth_track(synth_type='soundfont',
+soundfont_uuid=...). SF3 is NOT supported by the parser; use .sf2 only.
+"""
+    fname = name.replace('"', '').replace("'", "").replace('\\', '')
+    import base64 as b64mod
+    with open(file_path, 'rb') as f:
+        sf_b64 = b64mod.b64encode(f.read()).decode('ascii')
+    result = await bridge.evaluate(f"""() => {{
+        return new Promise(async (resolve) => {{
+            try {{
+                const b64 = "{sf_b64}";
+                const binary = atob(b64);
+                const bytes = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+                const uuidBytes = await window.DAW_UUID.sha256(bytes.buffer);
+                const uuidStr = window.DAW_UUID.toString(uuidBytes);
+
+                // Same layout as SoundfontStorage.save: soundfont/<uuid>/soundfont.sf2
+                const opfsRoot = await navigator.storage.getDirectory();
+                const sfDir = await opfsRoot.getDirectoryHandle("soundfont", {{create: true}});
+                const instDir = await sfDir.getDirectoryHandle(uuidStr, {{create: true}});
+                const fh = await instDir.getFileHandle("soundfont.sf2", {{create: true}});
+                const writable = await fh.createWritable();
+                await writable.write(bytes);
+                await writable.close();
+
+                // Ponytail: meta.json skipped — DefaultSoundfontLoader loads the raw
+                // sf2 by uuid; add it if soundfont-listing UI ever reads local storage.
+                // SoundfontFileBox is NOT created here — the box graph rejects a
+                // dangling file box; create_synth_track creates+refers it in one txn.
+
+                resolve({{success: true, uuid: uuidStr, name: "{fname}", size_bytes: bytes.length}});
+            }} catch(e) {{
+                resolve({{error: e.message, stack: e.stack?.slice(0, 300)}});
+            }}
+        }});
     }}""")
     return _wrap_eval(result)
 
