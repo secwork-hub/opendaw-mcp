@@ -29,12 +29,16 @@ def repo_root() -> str:
 # ---------------------------------------------------------------------------
 
 def count_mcp_tools(root: str) -> int:
-    server_py = os.path.join(root, "server.py")
-    tree = ast.parse(open(server_py).read())
-    return sum(
-        1 for n in ast.walk(tree)
-        if isinstance(n, ast.AsyncFunctionDef) and n.name.startswith("mcp_opendaw_")
-    )
+    # Count what the server actually registers, not how many source defs carry
+    # the prefix — env-gated tools (task_*) are defined but absent from the
+    # default surface, and AST counting is what caused the 525-vs-557 drift (#78).
+    import asyncio
+
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    import server
+
+    return len({t.name for t in asyncio.run(server.mcp.list_tools())})
 
 
 def count_skills(root: str) -> int:

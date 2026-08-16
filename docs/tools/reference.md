@@ -1,12 +1,12 @@
 # Tool Reference
 
-Auto-generated from `server.py`. **557 MCP tools.**
+Auto-generated from `server.py`. **553 MCP tools.**
 
 | Category | Count |
 |---|---|
 | Create / Modify | 303 |
 | Destructive | 15 |
-| Other | 147 |
+| Other | 143 |
 | Read-only | 77 |
 | Render / Export | 15 |
 
@@ -469,10 +469,6 @@ Auto-generated from `server.py`. **557 MCP tools.**
 | `mcp_opendaw_subdivide_notes` |  | `unit_index`, `track_index`, `region_index`, `subdivisions`, `pitch_pattern`, `velocity_pattern`, `accent_first`, `dest_track_index` | Subdivide each note in a region into N smaller notes. |
 | `mcp_opendaw_swap_sections` |  | `section1_start`, `section1_end`, `section2_start`, `section2_end`, `unit_indices` | Swap two sections of the arrangement — exchange their positions on the timeline. |
 | `mcp_opendaw_switch_phase` |  | `phase` | Switch the active tool phase for phase-based tool loading. |
-| `mcp_opendaw_task_cancel` |  | `task_id` | Request cancellation of a running task. |
-| `mcp_opendaw_task_get` |  | `task_id` | Poll the status of a long-running task (render, stems). |
-| `mcp_opendaw_task_list` |  | — | List all tasks (most recent first). |
-| `mcp_opendaw_task_render_full` |  | `filename`, `sample_rate` | Start async render of the full project mix. |
 | `mcp_opendaw_thin_notes` |  | `unit_index`, `track_index`, `region_index`, `strategy`, `interval`, `velocity_threshold`, `random_chance`, `preserve_strong_beats` | Thin out notes in a region — reduce note density for cleaner patterns. |
 | `mcp_opendaw_time_warp_notes` |  | `unit_index`, `track_index`, `region_index`, `warp_factor`, `origin` | Warp note positions and durations by a factor — half-time / double-time / custom stretch. |
 | `mcp_opendaw_trace_lineage` | `readOnly` | `node_id`, `max_depth` | Trace ancestors of a lineage node toward roots. |
@@ -570,7 +566,7 @@ Auto-generated from `server.py`. **557 MCP tools.**
 | `mcp_opendaw_list_value_regions` | `readOnly` | `unit_index`, `track_index` | List automation regions (ValueRegionBox) on value/automation tracks. |
 | `mcp_opendaw_list_vaporisateur_params` | `readOnly` | `unit_index` | Get full Vaporisateur synthesizer state: oscillators, LFO, noise, main params. |
 | `mcp_opendaw_list_warp_markers` | `readOnly` | `unit_index`, `track_index`, `region_index` | List warp markers on a time-stretched or pitch-stretched audio region. |
-| `mcp_opendaw_read_meter` |  | `unit_index`, `device_index` | Read parameter values from a Werkstatt meter device (LUFS/correlation/spectrum). |
+| `mcp_opendaw_read_meter` | `readOnly` | `unit_index`, `device_index` | Read parameter values from a Werkstatt meter device (LUFS/correlation/spectrum). |
 
 ## Render / Export
 

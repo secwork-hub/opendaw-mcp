@@ -114,6 +114,19 @@ def generate_md(tools: list[dict]) -> str:
 
 def main():
     tools = extract_tools('server.py')
+
+    # Docs must mirror what agents actually see: keep only functions the live
+    # registry exposes (env-gated tools like task_* are defined but not
+    # registered by default).
+    import asyncio
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    import server
+    registered = {t.name for t in asyncio.run(server.mcp.list_tools())}
+    dropped = [t['name'] for t in tools if t['name'] not in registered]
+    tools = [t for t in tools if t['name'] in registered]
+    if dropped:
+        print(f"Skipped {len(dropped)} unregistered def(s): {', '.join(sorted(dropped))}")
+
     md = generate_md(tools)
 
     out = Path('docs/tools/reference.md')

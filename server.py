@@ -36664,6 +36664,7 @@ async def mcp_opendaw_create_stutter(
     return _wrap_eval(result)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_phase(
     pattern: str = "60 62 64 67 64 62",
     voices: int = 2,
@@ -58643,6 +58644,7 @@ async def mcp_opendaw_create_riff(
     return json.dumps(data, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_turnaround(
     turnaround_type: str = "jazz",
     key_root: str = "C",
@@ -58912,6 +58914,7 @@ async def mcp_opendaw_create_turnaround(
     return json.dumps(data, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_lick(
     lick_type: str = "bebop",
     key_root: str = "C",
@@ -59152,6 +59155,7 @@ async def mcp_opendaw_create_lick(
     return json.dumps(data, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_hook(
     hook_type: str = "pop",
     key_root: str = "C",
@@ -59382,6 +59386,7 @@ async def mcp_opendaw_create_hook(
     return json.dumps(data, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_etude(
     etude_type: str = "scale",
     key_root: str = "C",
@@ -59611,6 +59616,7 @@ async def mcp_opendaw_create_etude(
     return json.dumps(data, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_cadence(
     cadence_type: str = "authentic",
     key_root: str = "C",
@@ -59837,6 +59843,7 @@ async def mcp_opendaw_create_cadence(
     return json.dumps(data, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_intro(
     intro_type: str = "ambient",
     key_root: str = "C",
@@ -60067,6 +60074,7 @@ async def mcp_opendaw_create_intro(
     return json.dumps(data, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_outro(
     outro_type: str = "fade",
     key_root: str = "C",
@@ -60342,6 +60350,7 @@ async def mcp_opendaw_create_outro(
     return json.dumps(data, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_bridge(
     bridge_type: str = "breakdown",
     key_root: str = "C",
@@ -60564,6 +60573,7 @@ async def mcp_opendaw_create_bridge(
     return json.dumps(data, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_interlude(
     interlude_type: str = "instrumental",
     key_root: str = "C",
@@ -60793,6 +60803,7 @@ async def mcp_opendaw_create_interlude(
     return json.dumps(data, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_coda(
     coda_type: str = "theme",
     key_root: str = "C",
@@ -61047,6 +61058,7 @@ async def mcp_opendaw_create_coda(
     return json.dumps(data, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_transition(
     transition_type: str = "key_shift",
     key_root: str = "C",
@@ -61323,6 +61335,7 @@ async def mcp_opendaw_create_transition(
     return json.dumps(data, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_prechorus(
     prechorus_type: str = "build",
     key_root: str = "C",
@@ -61572,6 +61585,7 @@ async def mcp_opendaw_create_prechorus(
     return json.dumps(data, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_arrange_full_song(
     structure: str = "intro:4,prechorus:2,chorus:4,verse:4,prechorus:2,chorus:4,bridge:4,chorus:4,outro:4",
     key_root: str = "C",
@@ -61733,6 +61747,7 @@ async def mcp_opendaw_arrange_full_song(
     }, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_produce_full_track(
     structure: str = "intro:4,verse:8,prechorus:2,chorus:8,verse:8,prechorus:2,chorus:8,bridge:4,chorus:8,outro:4",
     key_root: str = "C",
@@ -61895,6 +61910,7 @@ async def mcp_opendaw_produce_full_track(
     return json.dumps(results, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_descant(
     descant_type: str = "soaring",
     key_root: str = "C",
@@ -62123,6 +62139,7 @@ async def mcp_opendaw_create_descant(
     return json.dumps(data, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_auto_master(
     target_lufs: float = -14.0,
     platform: str = "spotify",
@@ -62241,6 +62258,7 @@ async def mcp_opendaw_auto_master(
     return json.dumps(results, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_add_genre_effects(
     genre: str = "house",
     unit_index: int = -1,
@@ -62608,6 +62626,7 @@ def _build_chord_prog(key_root: str, scale_type: str) -> str:
         return f"{note(0)}m7,{note(8)}maj7,{note(3)}maj7,{note(10)}7"
 
 
+@mcp.tool()
 async def mcp_opendaw_produce_and_master(
     structure: str = "intro:4,verse:8,prechorus:2,chorus:8,verse:8,prechorus:2,chorus:8,bridge:4,chorus:8,outro:4",
     key_root: str = "C",
@@ -62793,6 +62812,7 @@ async def mcp_opendaw_produce_and_master(
     return json.dumps(results, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_industrial_arrangement(
     key_root: str = "D",
     bpm: int = 135,
@@ -62965,6 +62985,7 @@ async def mcp_opendaw_create_industrial_arrangement(
     }, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_breakbeat_arrangement(
     key_root: str = "E",
     bpm: int = 130,
@@ -63166,6 +63187,7 @@ async def mcp_opendaw_create_breakbeat_arrangement(
     }, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_verse(
     verse_type: str = "narrative",
     key_root: str = "C",
@@ -63384,6 +63406,7 @@ async def mcp_opendaw_create_verse(
     return json.dumps(data, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_chorus(
     chorus_type: str = "anthemic",
     key_root: str = "C",
@@ -63611,6 +63634,7 @@ async def mcp_opendaw_create_chorus(
     return json.dumps(data, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_kpop_arrangement(
     key_root: str = "C",
     bpm: int = 128,
@@ -63803,6 +63827,7 @@ async def mcp_opendaw_create_kpop_arrangement(
     }, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_trade_solos(
     key_root: str = "C",
     scale_type: str = "minor",
@@ -63970,6 +63995,7 @@ async def mcp_opendaw_create_trade_solos(
     }, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_jpop_arrangement(
     key_root: str = "C",
     bpm: int = 140,
@@ -64180,6 +64206,7 @@ async def mcp_opendaw_create_jpop_arrangement(
     }, indent=2)
 
 
+@mcp.tool()
 async def mcp_opendaw_create_counter_melody(
     counter_type: str = "contrary",
     key_root: str = "C",
@@ -64380,6 +64407,7 @@ async def mcp_opendaw_create_counter_melody(
     return json.dumps(data, indent=2)
 
 
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
 async def mcp_opendaw_read_meter(
     unit_index: int = -1,
     device_index: int = -1,

@@ -1,9 +1,9 @@
 # opendaw-mcp
 
-<!-- REPO-METRICS: tools=525 skills=12 dsp=134 examples=226 -->
+<!-- REPO-METRICS: tools=553 skills=12 dsp=134 examples=226 -->
 
 [![CI](https://github.com/ameobius-ai/opendaw-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/ameobius-ai/opendaw-mcp/actions/workflows/ci.yml)
-[![MCP Tools](https://img.shields.io/badge/MCP%20Tools-525-brightgreen)](TOOL_CATALOG.md)
+[![MCP Tools](https://img.shields.io/badge/MCP%20Tools-553-brightgreen)](TOOL_CATALOG.md)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-12-blue)](skills/)
 [![DSP Scripts](https://img.shields.io/badge/DSP%20Scripts-134-orange)](scripts/)
 [![Examples](https://img.shields.io/badge/Examples-226-blue)](examples/)
@@ -70,7 +70,7 @@ The full session still needs the headless host from Quick start; `--no-context` 
 
 ## Lite mode — recommended for weak machines
 
-Full mode registers all 525 tools; every tool schema costs tokens on each agent turn. Lite mode registers a curated set of 45 essential tools — about 91% less schema payload and a faster startup:
+Full mode registers all 553 tools; every tool schema costs tokens on each agent turn. Lite mode registers a curated set of 45 essential tools — about 91% less schema payload and a faster startup:
 
 
 > **Note:** Lite mode is now the default. You only need to set `OPENDAW_MCP_MODE=full` if you want all tools.

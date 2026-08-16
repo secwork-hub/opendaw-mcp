@@ -30,10 +30,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-# Kept identical to the threshold the old AST gate enforced, so this change is
-# behaviour-preserving. Raise it in a reviewed commit rather than by editing a
-# literal buried in workflow YAML.
-MIN_REGISTERED_TOOLS = 520
+# Tightened to the true count after reconciling the 525-vs-557 drift (#78):
+# 28 previously undecorated compose/mix helpers were registered, and env-gated
+# task_* tools are excluded from the default surface. Raise in a reviewed commit.
+MIN_REGISTERED_TOOLS = 553
 
 # A count alone does not prove the important tools survived a refactor, so pin
 # the entry points that everything else builds on.
