@@ -49503,6 +49503,7 @@ async def mcp_opendaw_apply_genre_mix(
     unit_index: int = 0,
     num_tracks: int = 4,
     sidechain: bool = True,
+    only_role: int = -1,
 ) -> str:
     """Apply genre-specific mixing effects to tracks after creating an arrangement.
 
@@ -49520,6 +49521,11 @@ async def mcp_opendaw_apply_genre_mix(
     unit_index: AU index with the arrangement tracks.
     num_tracks: Number of tracks to mix (3 or 4, must match arrangement).
     sidechain: Whether to add sidechain drums→bass (True for electronic genres, False for organic).
+    only_role: -1 = normal mode (all roles of a multi-track arrangement AU).
+        >=0 = apply only that role's treatment to this unit — for layouts where
+        every track lives in its own AU (e.g. one synth AU per imported stem);
+        call once per unit with its role (0=drums 1=bass 2=chords 3=melody).
+        Sidechain is skipped in this mode (wire it cross-unit separately).
 
     Returns effects added per track and parameter values.
 
@@ -49534,8 +49540,10 @@ async def mcp_opendaw_apply_genre_mix(
                     "lofi", "soul", "rnb", "blues", "country", "metal"]
     if genre not in valid_genres:
         return f"Error: unknown genre '{genre}'. Valid: {valid_genres}"
-    if not (2 <= num_tracks <= 4):
+    if only_role < 0 and not (2 <= num_tracks <= 4):
         return "Error: num_tracks must be 2-4"
+    if only_role >= 4:
+        return "Error: only_role must be 0-3 (drums/bass/chords/melody)"
 
     # Genre-specific effect recipes
     # Each recipe: list of (track_index, effect_type, params_dict)
@@ -49787,7 +49795,10 @@ async def mcp_opendaw_apply_genre_mix(
 
     # Add effects per track
     for track_idx, effect_type, params in recipe["effects"]:
-        if track_idx >= num_tracks:
+        if only_role >= 0:
+            if track_idx != only_role:
+                continue
+        elif track_idx >= num_tracks:
             continue  # skip tracks that don't exist
         try:
             add_result = await mcp_opendaw_add_effect(unit_index, effect_type)
@@ -49816,9 +49827,9 @@ async def mcp_opendaw_apply_genre_mix(
         except Exception as e:
             effects_added.append({"track": track_idx, "effect": effect_type, "error": str(e)})
 
-    # Add sidechain if applicable
+    # Add sidechain if applicable (normal mode only; roles-as-units wiring is cross-unit)
     sidechain_result = None
-    if sidechain and recipe["sidechain"] and recipe["sc_params"]:
+    if only_role < 0 and sidechain and recipe["sidechain"] and recipe["sc_params"]:
         try:
             await mcp_opendaw_apply_sidechain(
                 unit_index, 0, unit_index, 1,  # drums→bass
