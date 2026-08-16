@@ -3264,6 +3264,51 @@ Notes are added to the first clip on the track.
     }}""")
     return _wrap_eval(result)
 
+def _extract_midi_notes(file_path: str) -> list:
+    """Parse a .mid file into openDAW-ready note dicts.
+
+    Pairs note_on/note_off (running-status note_on vel=0 counts as off),
+    converts file ticks to openDAW PPQN 960 beats. Returns
+    [{pitch, velocity, start, duration}] with start/duration in openDAW
+    ticks — the exact keys the import_midi bridge JS reads.
+    """
+    import mido
+    mid = mido.MidiFile(file_path)
+    ppqn = 960
+    scale = ppqn / (mid.ticks_per_beat or ppqn)
+    notes = []
+    for track in mid.tracks:
+        abs_tick = 0
+        open_notes = {}  # pitch -> (start_tick, velocity)
+        for msg in track:
+            abs_tick += msg.time
+            if msg.type == 'note_on' and msg.velocity > 0:
+                # retrigger: close the previous note of the same pitch first
+                if msg.note in open_notes:
+                    s_tick, vel = open_notes.pop(msg.note)
+                    if abs_tick > s_tick:
+                        notes.append({'pitch': msg.note, 'velocity': vel,
+                                      'start': round(s_tick * scale),
+                                      'duration': round((abs_tick - s_tick) * scale)})
+                open_notes[msg.note] = (abs_tick, round(msg.velocity / 127.0, 3))
+            elif msg.type in ('note_off', 'note_on'):
+                # note_off, or note_on with velocity 0 (running-status release)
+                if msg.note in open_notes:
+                    s_tick, vel = open_notes.pop(msg.note)
+                    if abs_tick > s_tick:
+                        notes.append({'pitch': msg.note, 'velocity': vel,
+                                      'start': round(s_tick * scale),
+                                      'duration': round((abs_tick - s_tick) * scale)})
+        # notes still open at track end: close at the last event tick
+        for pitch, (s_tick, vel) in open_notes.items():
+            if abs_tick > s_tick:
+                notes.append({'pitch': pitch, 'velocity': vel,
+                              'start': round(s_tick * scale),
+                              'duration': round((abs_tick - s_tick) * scale)})
+    notes.sort(key=lambda n: (n['start'], n['pitch']))
+    return notes
+
+
 @mcp.tool()
 async def mcp_opendaw_import_midi(file_path: str, unit_index: int, track_index: int, offset_beats: float) -> str:
     """Import a MIDI file and create note events on a note track.
@@ -3279,20 +3324,14 @@ offset_beats: Offset in beats to shift all notes (e.g. start at bar 2 = 4.0).
 Returns note count and time range.
 """
     # Parse MIDI file and extract notes
-    import mido
-    mid = mido.MidiFile(file_path)
-    notes_data = []
-    for track in mid.tracks:
-        abs_tick = 0
-        for msg in track:
-            abs_tick += msg.time
-            if msg.type == 'note_on' and msg.velocity > 0:
-                note = {
-                    'pitch': msg.note,
-                    'velocity': round(msg.velocity / 127.0, 3),
-                    'start_tick': abs_tick,
-                }
-                notes_data.append(note)
+    try:
+        notes_data = _extract_midi_notes(file_path)
+    except FileNotFoundError:
+        return _err(f"MIDI file not found: {file_path}", code="INVALID_PARAMETER")
+    except Exception as exc:
+        return _err(f"Failed to parse MIDI file: {exc}", code="INVALID_PARAMETER")
+    if not notes_data:
+        return _err("MIDI file contains no notes", code="INVALID_PARAMETER")
     notes_json = json.dumps(notes_data)
     offset_ticks = int(offset_beats * 960)
     ppqn = 960
