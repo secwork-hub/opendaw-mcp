@@ -17,8 +17,10 @@ sub-punch shelf — the commercial-reference gap named by the Gemini A/B).
 
 **Verified A/B (gemini-3.7-flash-high, 2026-08-17):** SF2 GM kit vs this
 kit on twelfth_echo core_metal — drums overall 2.5/10 → 7.0/10, kick punch
-2.5 → 7.0. Remaining gaps queued: round-robin machine-gunning on double
-bass, dry shells (no room ambience).
+2.5 → 7.0. Second round (rr-split across two Playfield units + drum-bus
+room 0.15) judged an obvious win over single-variant: machine-gun broken,
+shells gain depth. Remaining gaps: 4+ rr variants/velocity layers,
+parallel room-bus compression, kick/bass sidechain.
 
 The extracted `MuldjordKit SFZ+WAV-20201018/` tree and the .7z are
 gitignored bulk (604 MB) — local regeneration inputs only.
