@@ -1316,6 +1316,8 @@ name: Display name (also used for the project SoundfontFileBox).
 Returns the soundfont uuid — pass it to create_synth_track(synth_type='soundfont',
 soundfont_uuid=...). SF3 is NOT supported by the parser; use .sf2 only.
 """
+    if not os.path.isfile(file_path):
+        return _err(f"Soundfont file not found: {file_path}", code="INVALID_PARAMETER")
     fname = name.replace('"', '').replace("'", "").replace('\\', '')
     # ponytail: one transfer path for any bank size. Inline base64 dies on big
     # banks (300 MB+ → a ~400 MB CDP string), and page.route fulfill dies too
@@ -1552,6 +1554,9 @@ Returns effect_index — use it with mcp_opendaw_set_effect_parameter.
         // Get effect index in the chain
         const effects = h.effectBoxes(au);
         const effectIndex = effects.findIndex(b => b.address.equals(effectBox.address));
+        // ponytail: findIndex -1 (box not found) would surface downstream
+        // as an obscure TypeError — fail here where the cause is visible.
+        if (effectIndex < 0) return {{error: "Effect inserted but not found in chain"}};
 
         return {{
             success: true,
@@ -3457,7 +3462,10 @@ Returns note count and time range.
     except Exception as exc:
         return _err(f"Failed to parse MIDI file: {exc}", code="INVALID_PARAMETER")
     if not notes_data:
-        return _err("MIDI file contains no notes", code="INVALID_PARAMETER")
+        # ponytail: empty MIDI is not fatal — Suno vocal clips legitimately
+        # export zero notes, and a hard error aborts the whole production run.
+        return _ok({"notes_imported": 0, "start_beat": 0, "end_beat": 0,
+                    "warning": "MIDI file contains no notes"})
     notes_json = json.dumps(notes_data)
     offset_ticks = int(offset_beats * 960)
     ppqn = 960
@@ -11907,7 +11915,19 @@ async def mcp_opendaw_get_neuralamp_model(unit_index: int, effect_index: int) ->
             const fx = h.effectBoxes(au);
             if ({effect_index} >= fx.length) return {{error: "No effect at index " + {effect_index}}};
             const fxAdapter = fx[{effect_index}];
-            if (!fxAdapter.getModelJson) return {{error: "Effect is not a NeuralAmp"}};
+            // ponytail: mirror set_neuralamp_model — older runtimes return the
+            // DeviceBox with no getModelJson; read the model ref off the box.
+            if (!fxAdapter.getModelJson) {{
+                if (fxAdapter.constructor?.name !== "NeuralAmpDeviceBox") return {{error: "Effect is not a NeuralAmp"}};
+                const effectBox = fxAdapter.box || fxAdapter;
+                const modelJson = effectBox.model?.getValue?.() || "";
+                return {{
+                    effect_label: fxAdapter.labelField?.getValue?.() || "",
+                    has_model: modelJson.length > 0,
+                    model_size: modelJson.length,
+                    model_json: modelJson.length > 0 ? modelJson.substring(0, 500) + (modelJson.length > 500 ? '...[truncated]' : '') : null,
+                }};
+            }}
             const modelJson = fxAdapter.getModelJson();
             return {{
                 effect_label: fxAdapter.labelField.getValue(),

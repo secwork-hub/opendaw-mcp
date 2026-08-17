@@ -16,22 +16,14 @@ public-storage `.nam` download). Downloaded 2026-08-17.
 
 `@opendaw/studio-core` resolves `nam.wasm` relative to the worker URL, which
 404s under Vite (SPA fallback returns HTML → wasm "magic word" CompileError).
-Patch applied to `node_modules/@opendaw/studio-core/dist/{OfflineEngineRenderer,EngineWorklet}.js`
-(re-apply after `npm install`):
-
-```js
-// before:
-const url = new URL("@opendaw/nam-wasm/nam.wasm", import.meta.url);
-const response = await fetch(url);
-// after:
-const response = await fetch("/nam.wasm");
-```
-
-plus `cp node_modules/@opendaw/nam-wasm/dist/nam.wasm public/nam.wasm`,
-then `systemctl --user restart opendaw-vite`.
+Recovery point: `scripts/patch_studio_core_nam.py` (idempotent; patches both
+dist files to `fetch("/nam.wasm")`, copies the wasm to `public/`, verified
+against studio-core 0.0.148). Re-run after any `npm install`, then
+`systemctl --user restart opendaw-vite`.
 
 ## MCP tool patch (this repo, server.py)
 
 `mcp_opendaw_set_neuralamp_model` guarded on `fxAdapter.getModelJson`, which
 this runtime's `NeuralAmpDeviceBox` lacks — guard extended to accept the box
-by constructor name (committed here).
+by constructor name, mirrored in `mcp_opendaw_get_neuralamp_model` (both
+committed here).
