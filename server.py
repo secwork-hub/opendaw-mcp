@@ -1119,6 +1119,9 @@ name: Optional display name (defaults to filename).
                 window.DAW_localAudioBuffers.set(id, audioBuffer);
                 window.DAW_localAudioBuffers.set(idStr, audioBuffer);
                 window.DAW_fileNameToAudioBuffer.set(idStr, audioBuffer);
+                // ponytail: Playfield pads resolve samples by AudioFileBox
+                // fileName, not by load id — index the buffer by name too.
+                window.DAW_fileNameToAudioBuffer.set("{fname}", audioBuffer);
 
                 resolve({{
                     success: true,
@@ -3166,10 +3169,14 @@ Returns the new pad index and MIDI note.
 
         if (!pf) return {{error: "No Playfield found"}};
 
-        // Need at least one existing sample to get the class constructor
+        // Need the sample class: clone it from an existing pad, or bootstrap
+        // from the exposed constructor — the Playfield factory creates an
+        // EMPTY device, so without this the first pad can never exist.
         const existingSamples = h.sampleBoxes(pf);
-        if (existingSamples.length === 0) return {{error: "Playfield has no samples — create with InstrumentFactories.Playfield first"}};
-        const SampleClass = existingSamples[0].constructor;
+        const SampleClass = existingSamples.length > 0
+            ? existingSamples[0].constructor
+            : window.DAW_PlayfieldSampleBox;
+        if (!SampleClass) return {{error: "Playfield has no samples and DAW_PlayfieldSampleBox is not exposed (update headless-daw)"}};
         const newIndex = existingSamples.length;
 
         let result;

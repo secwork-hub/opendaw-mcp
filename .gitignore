@@ -10,6 +10,11 @@ exports/
 *.mp3
 *.flac
 
+# drum lane: curated one-shots are tracked, bulk source kit is not
+!assets/drums/kit/*.wav
+assets/drums/MuldjordKit*/
+assets/drums/*.7z
+
 # Local test scripts (not unit tests in tests/)
 /test_*.py
 
