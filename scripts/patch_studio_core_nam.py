@@ -26,8 +26,13 @@ root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(
 core = root / "node_modules/@opendaw/studio-core"
 for rel in TARGETS:
     target = core / rel
+    if not target.exists():
+        sys.exit(f"ERROR: {target} missing — wrong root or "
+                 "@opendaw/studio-core not installed")
     src = target.read_text()
-    if NEW.split('"')[1] in src and OLD not in src:
+    # ponytail: loose marker — the earlier hand-applied patch wrote
+    # `await fetch("/nam.wasm")` (no url var); both variants are equivalent.
+    if '/nam.wasm"' in src and OLD not in src:
         print("patch already applied:", target)
         continue
     count = src.count(OLD)

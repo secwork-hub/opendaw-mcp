@@ -3464,8 +3464,8 @@ Returns note count and time range.
     if not notes_data:
         # ponytail: empty MIDI is not fatal — Suno vocal clips legitimately
         # export zero notes, and a hard error aborts the whole production run.
-        return _ok({"notes_imported": 0, "start_beat": 0, "end_beat": 0,
-                    "warning": "MIDI file contains no notes"})
+        return _ok({"notes_imported": 0, "start_beat": 0, "total_beats": 0,
+                    "ppqn_source": 960, "warning": "MIDI file contains no notes"})
     notes_json = json.dumps(notes_data)
     offset_ticks = int(offset_beats * 960)
     ppqn = 960
@@ -11916,13 +11916,19 @@ async def mcp_opendaw_get_neuralamp_model(unit_index: int, effect_index: int) ->
             if ({effect_index} >= fx.length) return {{error: "No effect at index " + {effect_index}}};
             const fxAdapter = fx[{effect_index}];
             // ponytail: mirror set_neuralamp_model — older runtimes return the
-            // DeviceBox with no getModelJson; read the model ref off the box.
+            // DeviceBox with no getModelJson. model is a PointerField (no
+            // getValue) — resolve the referenced NeuralAmpModelBox, whose
+            // model field holds the JSON.
             if (!fxAdapter.getModelJson) {{
                 if (fxAdapter.constructor?.name !== "NeuralAmpDeviceBox") return {{error: "Effect is not a NeuralAmp"}};
                 const effectBox = fxAdapter.box || fxAdapter;
-                const modelJson = effectBox.model?.getValue?.() || "";
+                let modelJson = "";
+                if (effectBox.model?.nonEmpty?.()) {{
+                    const modelBox = effectBox.model.targetVertex.unwrap()?.box;
+                    modelJson = modelBox?.model?.getValue?.() || "";
+                }}
                 return {{
-                    effect_label: fxAdapter.labelField?.getValue?.() || "",
+                    effect_label: effectBox.label?.getValue?.() || "",
                     has_model: modelJson.length > 0,
                     model_size: modelJson.length,
                     model_json: modelJson.length > 0 ? modelJson.substring(0, 500) + (modelJson.length > 500 ? '...[truncated]' : '') : null,

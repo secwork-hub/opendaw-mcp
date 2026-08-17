@@ -21,6 +21,10 @@ dist files to `fetch("/nam.wasm")`, copies the wasm to `public/`, verified
 against studio-core 0.0.148). Re-run after any `npm install`, then
 `systemctl --user restart opendaw-vite`.
 
+ponytail: Vite dev-serve only — the wasm lands in `public/`; the static
+`serve_static.py` tree (`dist/`) gets no copy, add one there if that mode
+ever runs NAM.
+
 ## MCP tool patch (this repo, server.py)
 
 `mcp_opendaw_set_neuralamp_model` guarded on `fxAdapter.getModelJson`, which
