@@ -30,3 +30,10 @@ uv.lock
 
 # Secrets baseline
 .secrets.baseline
+
+# Large SF2 banks fetched via scripts/fetch_soundfonts.py (manifest = recovery point)
+assets/soundfonts/muldjordkit.sf2
+assets/soundfonts/finger_bass.sf2
+assets/soundfonts/dist_guitar.sf2
+assets/soundfonts/generaluser_gs.sf2
+assets/soundfonts/salamander_grand.sf2

@@ -1200,7 +1200,7 @@ Returns the unit_index and track_index for use with place_audio_region.
     return _wrap_eval(result)
 
 @mcp.tool()
-async def mcp_opendaw_create_synth_track(name: str, synth_type: str, soundfont_uuid: str = "") -> str:
+async def mcp_opendaw_create_synth_track(name: str, synth_type: str, soundfont_uuid: str = "", preset_index: int = 0) -> str:
     """Create a new instrument audio unit with a synthesizer device and a note track.
 
 Unlike create_instrument_track (which creates a Tape device for audio playback),
@@ -1210,6 +1210,8 @@ synth_type: 'vaporisateur' (subtractive synth, default), 'nano' (simple synth),
             'soundfont' (SF2 player, needs sample), 'apparat' (FM synth).
 name: Display name for the instrument.
 soundfont_uuid: For synth_type='soundfont' — uuid returned by load_soundfont.
+preset_index: For synth_type='soundfont' — preset slot inside the bank
+            (scripts/sf2_presets.py lists them; drum kits often live above 0).
 
 Returns unit_index and track_index for use with create_note.
 """
@@ -1262,15 +1264,19 @@ Returns unit_index and track_index for use with create_note.
                 if (!SoundfontFileBox) throw new Error("DAW_SoundfontFileBox not loaded");
                 let fileBox = null;
                 for (const box of h.boxGraph.boxes()) {{
+                    // ponytail: UUID.toString(address) corrupts file-box addresses
+                    // (NaN-undefined...) — String(address) yields the canonical
+                    // hyphenated form; without this, a second device sharing the
+                    // same bank re-created an already-staged SoundfontFileBox.
                     if (box.constructor?.name === "SoundfontFileBox"
-                        && window.DAW_UUID.toString(box.address) === target) {{ fileBox = box; break; }}
+                        && String(box.address) === target) {{ fileBox = box; break; }}
                 }}
                 if (!fileBox) {{
                     fileBox = SoundfontFileBox.create(h.boxGraph, window.DAW_UUID.parse(target),
                         box => box.fileName.setValue("{safe_name}"));
                 }}
                 synthDevice.file.refer(fileBox);
-                synthDevice.presetIndex.setValue(0);
+                synthDevice.presetIndex.setValue({int(preset_index)});
             }}
 
             // Create note track on the instrument AU
@@ -1311,16 +1317,38 @@ Returns the soundfont uuid — pass it to create_synth_track(synth_type='soundfo
 soundfont_uuid=...). SF3 is NOT supported by the parser; use .sf2 only.
 """
     fname = name.replace('"', '').replace("'", "").replace('\\', '')
-    import base64 as b64mod
-    with open(file_path, 'rb') as f:
-        sf_b64 = b64mod.b64encode(f.read()).decode('ascii')
-    result = await bridge.evaluate(f"""() => {{
+    # ponytail: one transfer path for any bank size. Inline base64 dies on big
+    # banks (300 MB+ → a ~400 MB CDP string), and page.route fulfill dies too
+    # (the body gets base64-packed into a CDP message — 209 MB bank → renderer
+    # OOM kill, verified). A loopback http.server streams the raw file instead.
+    import http.server, shutil, socket, threading
+
+    class _SFHandler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            with open(file_path, 'rb') as f:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Content-Length", str(os.fstat(f.fileno()).st_size))
+                self.end_headers()
+                shutil.copyfileobj(f, self.wfile)
+
+        def log_message(self, *a):
+            pass
+
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    port = srv.getsockname()[1]
+    srv.close()
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", port), _SFHandler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        result = await bridge.evaluate(f"""() => {{
         return new Promise(async (resolve) => {{
             try {{
-                const b64 = "{sf_b64}";
-                const binary = atob(b64);
-                const bytes = new Uint8Array(binary.length);
-                for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                const resp = await fetch("http://127.0.0.1:{port}/load");
+                if (!resp.ok) throw new Error("sf fetch failed: " + resp.status);
+                const bytes = new Uint8Array(await resp.arrayBuffer());
 
                 const uuidBytes = await window.DAW_UUID.sha256(bytes.buffer);
                 const uuidStr = window.DAW_UUID.toString(uuidBytes);
@@ -1334,17 +1362,32 @@ soundfont_uuid=...). SF3 is NOT supported by the parser; use .sf2 only.
                 await writable.write(bytes);
                 await writable.close();
 
-                // Ponytail: meta.json skipped — DefaultSoundfontLoader loads the raw
-                // sf2 by uuid; add it if soundfont-listing UI ever reads local storage.
-                // SoundfontFileBox is NOT created here — the box graph rejects a
-                // dangling file box; create_synth_track creates+refers it in one txn.
+                // meta.json is NOT optional: SoundfontStorage.load() reads
+                // sf2+meta.json with Promise.all; without it the loader falls
+                // back to api.opendaw.studio and the offline render hangs
+                // forever waiting for "loaded" (verified 2026-08-17).
+                const meta = JSON.stringify({{
+                    name: "{fname}", size: bytes.length, url: "",
+                    license: "see upstream", origin: "import"
+                }});
+                const metaFh = await instDir.getFileHandle("meta.json", {{create: true}});
+                const metaW = await metaFh.createWritable();
+                await metaW.write(meta);
+                await metaW.close();
+
+                // Ponytail: SoundfontFileBox is NOT created here — the box graph
+                // rejects a dangling file box; create_synth_track creates+refers
+                // it in one txn.
 
                 resolve({{success: true, uuid: uuidStr, name: "{fname}", size_bytes: bytes.length}});
             }} catch(e) {{
                 resolve({{error: e.message, stack: e.stack?.slice(0, 300)}});
             }}
         }});
-    }}""")
+    }}""", timeout=600000)
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
     return _wrap_eval(result)
 
 @mcp.tool()
