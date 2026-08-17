@@ -3380,7 +3380,7 @@ Notes are added to the first clip on the track.
     }}""")
     return _wrap_eval(result)
 
-def _extract_midi_notes(file_path: str) -> list:
+def _extract_midi_notes(file_path: str, legato: bool = False) -> list:
     """Parse a .mid file into openDAW-ready note dicts.
 
     Pairs note_on/note_off (running-status note_on vel=0 counts as off),
@@ -3422,11 +3422,19 @@ def _extract_midi_notes(file_path: str) -> list:
                               'start': round(s_tick * scale),
                               'duration': round((abs_tick - s_tick) * scale)})
     notes.sort(key=lambda n: (n['start'], n['pitch']))
+    if legato and len(notes) > 1:
+        # ponytail: staccato MIDI (Suno exports ~0.2-beat notes) renders as
+        # machine-gun dots; extend each note to the next note's start
+        # (cap 8 beats) — overlapping retriggers of one pitch are fine for
+        # bass/pad lines; per-pitch chaining if legato ever needs chords.
+        for a, b in zip(notes, notes[1:]):
+            a['duration'] = min(max(a['duration'], b['start'] - a['start']),
+                                8 * ppqn)
     return notes
 
 
 @mcp.tool()
-async def mcp_opendaw_import_midi(file_path: str, unit_index: int, track_index: int, offset_beats: float) -> str:
+async def mcp_opendaw_import_midi(file_path: str, unit_index: int, track_index: int, offset_beats: float, legato: bool = False) -> str:
     """Import a MIDI file and create note events on a note track.
 
 Parses standard MIDI (.mid) files and creates note regions with all notes.
@@ -3436,12 +3444,14 @@ file_path: Path to .mid file (absolute or relative to MCP server).
 unit_index: Audio unit index with a note track (-1 = search all AUs).
 track_index: Note track index within the AU.
 offset_beats: Offset in beats to shift all notes (e.g. start at bar 2 = 4.0).
+legato: Extend each note until the next note starts (for staccato MIDI,
+e.g. bass/pad lines from Suno exports).
 
 Returns note count and time range.
 """
     # Parse MIDI file and extract notes
     try:
-        notes_data = _extract_midi_notes(file_path)
+        notes_data = _extract_midi_notes(file_path, legato=legato)
     except FileNotFoundError:
         return _err(f"MIDI file not found: {file_path}", code="INVALID_PARAMETER")
     except Exception as exc:
