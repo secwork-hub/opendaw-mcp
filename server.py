@@ -62377,17 +62377,9 @@ async def mcp_opendaw_auto_master(
 
     results = {}
 
-    # Step 1: Analyze current mix
-    try:
-        analysis = await mcp_opendaw_analyze_mix()
-        analysis_data = json.loads(analysis)
-        results["analysis"] = {
-            "lufs": analysis_data.get("lufs", "unknown"),
-            "dynamic_range": analysis_data.get("dynamic_range", "unknown"),
-            "spectrum": analysis_data.get("spectrum", {}),
-        }
-    except Exception as e:
-        results["analysis_error"] = str(e)
+    # ponytail: analyze_mix needs an exported WAV; nothing is rendered before
+    # mastering, so the step was always erroring — dropped, verify via
+    # export_and_analyze after render instead.
 
     # Step 2: Apply mastering chain based on style
     try:
