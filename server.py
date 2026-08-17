@@ -11947,9 +11947,12 @@ async def mcp_opendaw_set_neuralamp_model(unit_index: int, effect_index: int, mo
             const fx = h.effectBoxes(au);
             if ({effect_index} >= fx.length) return {{error: "No effect at index " + {effect_index}}};
             const fxAdapter = fx[{effect_index}];
-            if (!fxAdapter.getModelJson) return {{error: "Effect is not a NeuralAmp"}};
+            // ponytail: older runtimes return the DeviceBox itself from
+            // effectBoxes() with no getModelJson adapter — accept it by
+            // constructor name (verified 2026-08-17, v1 WaveNet loads).
+            if (!fxAdapter.getModelJson && fxAdapter.constructor?.name !== "NeuralAmpDeviceBox") return {{error: "Effect is not a NeuralAmp"}};
 
-            const effectBox = fxAdapter.box;
+            const effectBox = fxAdapter.box || fxAdapter;
             const NeuralAmpModelBox = window.DAW_NeuralAmpModelBox;
             if (!NeuralAmpModelBox) return {{error: "DAW_NeuralAmpModelBox global not available"}};
 
