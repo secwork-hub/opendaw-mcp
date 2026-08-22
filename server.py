@@ -5993,20 +5993,15 @@ Returns the path to the exported WAV and audio metadata.
                 );
 
                 const wav = WavFile.encodeFloats(audioData);
-                const bytes = new Uint8Array(wav);
-                const chunks = [];
-            const chunkSize = 0x8000;
-            for (let ci = 0; ci < bytes.length; ci += chunkSize) {{ 
-                chunks.push(String.fromCharCode.apply(null, bytes.subarray(ci, ci + chunkSize)));
-            }}
-            const binary = chunks.join("");
-                window.__lastExportB64 = btoa(binary);
+                // [t_99983b31] Store raw bytes once; Python pulls base64 chunks.
+                window.__exportBytes = new Uint8Array(wav);
 
                 let maxSample = 0;
                 for (let ch = 0; ch < audioData.frames.length; ch++) {{
                     const frame = audioData.frames[ch];
-                    for (let i = 0; i < Math.min(frame.length, 50000); i++) {{
-                        maxSample = Math.max(maxSample, Math.abs(frame[i]));
+                    for (let i = 0; i < frame.length; i++) {{
+                        const v = Math.abs(frame[i]);
+                        if (v > maxSample) maxSample = v;
                     }}
                 }}
 
@@ -6026,19 +6021,44 @@ Returns the path to the exported WAV and audio metadata.
             }}
         }});
     }}""", timeout=1200000)
-    # Save WAV file if export succeeded
+    # Save WAV file if export succeeded — chunked b64 transfer [t_99983b31]
     if isinstance(result, dict) and result.get("success"):
         import base64 as b64mod
+        import time as _time
+        _t0 = _time.monotonic()
         export_dir = os.environ.get("OPENDAW_EXPORT_DIR", os.path.join(os.path.dirname(__file__), "exports"))
         os.makedirs(export_dir, exist_ok=True)
-        b64 = await bridge.evaluate("() => window.__lastExportB64")
-        if isinstance(b64, str) and b64:
-            wav_bytes = b64mod.b64decode(b64)
+        total = result.get("size", 0)
+        CHUNK = 1 << 20  # 1 MiB raw per evaluate (~1.37 MB b64 through CDP)
+        parts = []
+        off = 0
+        ok_transfer = True
+        while off < total:
+            n = min(CHUNK, total - off)
+            chunk_b64 = await bridge.evaluate(
+                f"() => {{ const s = window.__exportBytes.subarray({off}, {off + n}); "
+                f"let bin=''; for (let i=0;i<s.length;i+=0x8000) "
+                f"bin += String.fromCharCode.apply(null, s.subarray(i, i+0x8000)); "
+                f"return btoa(bin); }}"
+            )
+            if not isinstance(chunk_b64, str) or not chunk_b64:
+                ok_transfer = False
+                break
+            parts.append(b64mod.b64decode(chunk_b64))
+            off += n
+        if ok_transfer and parts:
+            wav_bytes = b"".join(parts)
             filepath = os.path.join(export_dir, f"{safe_name}.wav")
             with open(filepath, "wb") as f:
                 f.write(wav_bytes)
             result["filepath"] = filepath
             result["file_size_mb"] = round(os.path.getsize(filepath) / (1024*1024), 2)
+            result["transfer_ms"] = round((_time.monotonic() - _t0) * 1000)
+            result["transfer_mode"] = "chunked_b64_1mb"
+        try:
+            await bridge.evaluate("() => { window.__exportBytes = null; }")
+        except Exception:
+            pass
     return _wrap_eval(result)
 
 @mcp.tool()
@@ -6080,21 +6100,16 @@ async def mcp_opendaw_render_full(filename: str = "full_mix", sample_rate: int =
                 console.timeEnd("render");
                 console.time("encode");
                 const wav = WavFile.encodeFloats(audioData);
-                const bytes = new Uint8Array(wav);
-                const chunks = [];
-            const chunkSize = 0x8000;
-            for (let ci = 0; ci < bytes.length; ci += chunkSize) {{ 
-                chunks.push(String.fromCharCode.apply(null, bytes.subarray(ci, ci + chunkSize)));
-            }}
-            const binary = chunks.join("");
+                // [t_99983b31] Store raw bytes once; Python pulls base64 chunks.
+                window.__exportBytes = new Uint8Array(wav);
                 console.timeEnd("encode");
-                window.__lastExportB64 = btoa(binary);
 
                 let maxSample = 0;
                 for (let ch = 0; ch < audioData.frames.length; ch++) {{
                     const frame = audioData.frames[ch];
-                    for (let i = 0; i < Math.min(frame.length, 100000); i++) {{
-                        maxSample = Math.max(maxSample, Math.abs(frame[i]));
+                    for (let i = 0; i < frame.length; i++) {{
+                        const v = Math.abs(frame[i]);
+                        if (v > maxSample) maxSample = v;
                     }}
                 }}
 
@@ -6113,19 +6128,44 @@ async def mcp_opendaw_render_full(filename: str = "full_mix", sample_rate: int =
             }}
         }});
     }}""", timeout=1200000)
-    # Save WAV file if export succeeded
+    # Save WAV file if export succeeded — chunked b64 transfer [t_99983b31]
     if isinstance(result, dict) and result.get("success"):
         import base64 as b64mod
+        import time as _time
+        _t0 = _time.monotonic()
         export_dir = os.environ.get("OPENDAW_EXPORT_DIR", os.path.join(os.path.dirname(__file__), "exports"))
         os.makedirs(export_dir, exist_ok=True)
-        b64 = await bridge.evaluate("() => window.__lastExportB64")
-        if isinstance(b64, str) and b64:
-            wav_bytes = b64mod.b64decode(b64)
+        total = result.get("size", 0)
+        CHUNK = 1 << 20  # 1 MiB raw per evaluate (~1.37 MB b64 through CDP)
+        parts = []
+        off = 0
+        ok_transfer = True
+        while off < total:
+            n = min(CHUNK, total - off)
+            chunk_b64 = await bridge.evaluate(
+                f"() => {{ const s = window.__exportBytes.subarray({off}, {off + n}); "
+                f"let bin=''; for (let i=0;i<s.length;i+=0x8000) "
+                f"bin += String.fromCharCode.apply(null, s.subarray(i, i+0x8000)); "
+                f"return btoa(bin); }}"
+            )
+            if not isinstance(chunk_b64, str) or not chunk_b64:
+                ok_transfer = False
+                break
+            parts.append(b64mod.b64decode(chunk_b64))
+            off += n
+        if ok_transfer and parts:
+            wav_bytes = b"".join(parts)
             filepath = os.path.join(export_dir, f"{safe_name}.wav")
             with open(filepath, "wb") as f:
                 f.write(wav_bytes)
             result["filepath"] = filepath
             result["file_size_mb"] = round(os.path.getsize(filepath) / (1024*1024), 2)
+            result["transfer_ms"] = round((_time.monotonic() - _t0) * 1000)
+            result["transfer_mode"] = "chunked_b64_1mb"
+        try:
+            await bridge.evaluate("() => { window.__exportBytes = null; }")
+        except Exception:
+            pass
     return _wrap_eval(result)
 
 
