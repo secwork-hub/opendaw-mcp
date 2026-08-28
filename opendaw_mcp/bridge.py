@@ -152,14 +152,23 @@ class HeadlessDawBridge:
             // Locate the Project across supported hosts. Read opendaw.service.project
             // before DAW_project, since this bridge overwrites window.DAW_project with
             // the helper object below.
-            const p = window.DAW
+            const bootProject = window.DAW
                 || (window.opendaw && window.opendaw.service && window.opendaw.service.project)
                 || window.DAW_project;
-            if (!p) throw new Error('openDAW project not available (window.DAW / window.opendaw.service.project / window.DAW_project)');
+            if (!bootProject) throw new Error('openDAW project not available (window.DAW / window.opendaw.service.project / window.DAW_project)');
+            // Resolve the live project on every access: DAW_loadProject replaces
+            // window.DAW with the loaded project, so helpers injected once per page
+            // must follow it instead of staying bound to the boot-time project.
+            // bootProject is captured BEFORE window.DAW_project is aliased to H
+            // below, so the fallback can never recurse into the helper itself.
+            const cur = () => window.DAW
+                || (window.opendaw && window.opendaw.service && window.opendaw.service.project)
+                || bootProject;
             const InstrumentFactories = window.DAW_InstrumentFactories;
             const H = {
                 // Get AU adapter by index (sorted by index field)
                 au: (i) => {
+                    const p = cur();
                     const aus = p.rootBoxAdapter.audioUnits.adapters();
                     if (i >= aus.length) throw new Error('No AU at ' + i);
                     return aus[i];
@@ -180,13 +189,14 @@ class HeadlessDawBridge:
                 },
                 // Get AU box by index (sorted by index field) — for box-level access
                 auBox: (i) => {
+                    const p = cur();
                     const aus = [...p.rootBox.audioUnits.pointerHub.incoming()].map(({box}) => box)
                         .sort((a, b) => (a.index?.getValue?.() ?? 0) - (b.index?.getValue?.() ?? 0));
                     if (i >= aus.length) throw new Error('No AU at ' + i);
                     return aus[i];
                 },
                 // Get all AU boxes sorted
-                allAUBoxes: () => [...p.rootBox.audioUnits.pointerHub.incoming()].map(({box}) => box)
+                allAUBoxes: () => [...cur().rootBox.audioUnits.pointerHub.incoming()].map(({box}) => box)
                     .sort((a, b) => (a.index?.getValue?.() ?? 0) - (b.index?.getValue?.() ?? 0)),
                 // Get effect boxes for an AU (sorted by index)
                 effectBoxes: (au) => [...au.audioEffects.pointerHub.incoming()].map(({box}) => box)
@@ -209,7 +219,7 @@ class HeadlessDawBridge:
                 sendBoxes: (au) => [...au.auxSends.pointerHub.incoming()].map(({box}) => box)
                     .sort((a, b) => (a.index?.getValue?.() ?? 0) - (b.index?.getValue?.() ?? 0)),
                 // Get all audio bus boxes
-                busBoxes: () => [...p.rootBox.audioBusses.pointerHub.incoming()].map(({box}) => box),
+                busBoxes: () => [...cur().rootBox.audioBusses.pointerHub.incoming()].map(({box}) => box),
                 // Get sample boxes from a Playfield instrument
                 sampleBoxes: (pf) => [...pf.samples.pointerHub.incoming()].map(({box}) => box),
                 // Get note track boxes for an AU (type === 1, sorted by index)
@@ -219,7 +229,7 @@ class HeadlessDawBridge:
                 // Get clip boxes from a track
                 clipBoxes: (track) => [...track.clips.pointerHub.incoming()].map(({box}) => box),
                 // Get all clips from rootBox
-                rootClipBoxes: () => [...p.rootBox.clips.pointerHub.incoming()].map(({box}) => box),
+                rootClipBoxes: () => [...cur().rootBox.clips.pointerHub.incoming()].map(({box}) => box),
                 // Get script device parameters
                 scriptParams: (device) => [...device.parameters.pointerHub.incoming()].map(({box}) => box),
                 // Get script device samples
@@ -227,31 +237,34 @@ class HeadlessDawBridge:
                 // Get effect boxes from a chain field (audio or midi)
                 chainBoxes: (field) => [...field.pointerHub.incoming()].map(({box}) => box),
                 // Get all AU adapters sorted
-                allAUs: () => p.rootBoxAdapter.audioUnits.adapters(),
+                allAUs: () => cur().rootBoxAdapter.audioUnits.adapters(),
                 // Find instrument AU (first non-output, non-bus)
                 instrumentAU: () => {
+                    const p = cur();
                     const aus = p.rootBoxAdapter.audioUnits.adapters();
                     const inst = aus.find(a => a.isInstrument);
                     if (!inst) throw new Error('No instrument AU found');
                     return inst;
                 },
                 // Safe evaluate — wraps in editing.modify
-                modify: (fn) => p.editing.modify(fn),
+                modify: (fn) => cur().editing.modify(fn),
                 // Instrument factories for api.createInstrument()
                 factories: InstrumentFactories,
                 // Project shortcuts
-                project: p,
-                api: p.api,
-                boxGraph: p.boxGraph,
-                editing: p.editing,
-                tempoMap: p.tempoMap,
-                audioUnitFreeze: p.audioUnitFreeze,
-                rootBoxAdapter: p.rootBoxAdapter,
-                rootBox: p.rootBox,
-                timelineBox: p.timelineBox,
-                engine: p.engine,
-                primaryAudioUnitBox: p.primaryAudioUnitBox,
-                primaryAudioBusBox: p.primaryAudioBusBox,
+                // Project shortcuts — getters so they track the live project
+                // (window.DAW) instead of the boot-time capture.
+                get project() { return cur(); },
+                get api() { return cur().api; },
+                get boxGraph() { return cur().boxGraph; },
+                get editing() { return cur().editing; },
+                get tempoMap() { return cur().tempoMap; },
+                get audioUnitFreeze() { return cur().audioUnitFreeze; },
+                get rootBoxAdapter() { return cur().rootBoxAdapter; },
+                get rootBox() { return cur().rootBox; },
+                get timelineBox() { return cur().timelineBox; },
+                get engine() { return cur().engine; },
+                get primaryAudioUnitBox() { return cur().primaryAudioUnitBox; },
+                get primaryAudioBusBox() { return cur().primaryAudioBusBox; },
                 uuid: window.DAW_UUID,
                 ppqn: window.DAW_PPQN,
                 // Box factory classes (exposed by headless-daw from studio-boxes)
@@ -268,7 +281,7 @@ class HeadlessDawBridge:
                     .filter(r => r && r.constructor && r.constructor.name === 'AudioRegionBox'),
                 // Create a note event in a collection (positional args)
                 createNote: (coll, pos, dur, pitch, vel) =>
-                    window.DAW_NoteEventBox.create(p.boxGraph, window.DAW_UUID.generate(), (box) => {
+                    window.DAW_NoteEventBox.create(cur().boxGraph, window.DAW_UUID.generate(), (box) => {
                         box.position.setValue(pos);
                         box.duration.setValue(dur);
                         box.pitch.setValue(pitch);
@@ -277,7 +290,7 @@ class HeadlessDawBridge:
                     }),
                 // Create a note event from options ({pitch, position, duration, velocity, cent?, chance?})
                 createNoteEvent: (coll, opts) =>
-                    window.DAW_NoteEventBox.create(p.boxGraph, window.DAW_UUID.generate(), (box) => {
+                    window.DAW_NoteEventBox.create(cur().boxGraph, window.DAW_UUID.generate(), (box) => {
                         box.position.setValue(opts.position);
                         box.duration.setValue(opts.duration);
                         box.pitch.setValue(opts.pitch);
