@@ -165,6 +165,43 @@ class HeadlessDawBridge:
                 || (window.opendaw && window.opendaw.service && window.opendaw.service.project)
                 || bootProject;
             const InstrumentFactories = window.DAW_InstrumentFactories;
+            // @opendaw >= 0.2.4/0.3.2: chain/collection fields became lib-std
+            // Options or wrappers (AudioUnitTracks) and collections lost
+            // .pointerHub entirely. boxesOf normalizes any field shape to
+            // plain boxes; returns [] when the field is neither.
+            const boxesOf = (f) => {
+                let c = f;
+                if (c && typeof c.unwrapOrNull === 'function' && typeof c.adapters !== 'function') c = c.unwrapOrNull();
+                if (c && !c.adapters && c.collection) c = c.collection;
+                if (c && typeof c.adapters === 'function') return c.adapters().map(a => a.box);
+                // box-side fields (TrackBox.regions/.clips, collection .events)
+                // are plain Fields — their pointerHub.incoming() still works.
+                if (c && c.pointerHub && typeof c.pointerHub.incoming === 'function')
+                    return [...c.pointerHub.incoming()].map(({box}) => box);
+                return [];
+            };
+            // AudioUnitBoxAdapter.audioEffects/midiEffects are Options now —
+            // unwrap at the prototype so every consumer (server tools calling
+            // .adapters(), api.insertEffect expecting a Field) keeps seeing the
+            // raw collection. Idempotent via the __fxUnwrap marker.
+            // ponytail: a None (empty) Option unwraps to null — inserting into a
+            // None chain would fail loudly; re-visit if a project ever hits that.
+            (() => {
+                const AUC = window.DAW_AudioUnitBoxAdapter;
+                if (!AUC) return;
+                for (const field of ['audioEffects', 'midiEffects']) {
+                    const d = Object.getOwnPropertyDescriptor(AUC.prototype, field);
+                    if (!d || !d.get || d.get.__fxUnwrap) continue;
+                    const orig = d.get;
+                    const patched = function () {
+                        const v = orig.call(this);
+                        return (v && typeof v.unwrapOrNull === 'function' && typeof v.adapters !== 'function')
+                            ? v.unwrapOrNull() : v;
+                    };
+                    patched.__fxUnwrap = true;
+                    Object.defineProperty(AUC.prototype, field, {get: patched, configurable: true});
+                }
+            })();
             const H = {
                 // Get AU adapter by index (sorted by index field)
                 au: (i) => {
@@ -190,52 +227,52 @@ class HeadlessDawBridge:
                 // Get AU box by index (sorted by index field) — for box-level access
                 auBox: (i) => {
                     const p = cur();
-                    const aus = [...p.rootBox.audioUnits.pointerHub.incoming()].map(({box}) => box)
+                    const aus = boxesOf(p.rootBox.audioUnits)
                         .sort((a, b) => (a.index?.getValue?.() ?? 0) - (b.index?.getValue?.() ?? 0));
                     if (i >= aus.length) throw new Error('No AU at ' + i);
                     return aus[i];
                 },
                 // Get all AU boxes sorted
-                allAUBoxes: () => [...cur().rootBox.audioUnits.pointerHub.incoming()].map(({box}) => box)
+                allAUBoxes: () => boxesOf(cur().rootBox.audioUnits)
                     .sort((a, b) => (a.index?.getValue?.() ?? 0) - (b.index?.getValue?.() ?? 0)),
                 // Get effect boxes for an AU (sorted by index)
-                effectBoxes: (au) => [...au.audioEffects.pointerHub.incoming()].map(({box}) => box)
+                effectBoxes: (au) => boxesOf(au.audioEffects)
                     .sort((a, b) => a.index.getValue() - b.index.getValue()),
                 // Get MIDI effect boxes for an AU (sorted by index)
-                midiEffectBoxes: (au) => [...au.midiEffects.pointerHub.incoming()].map(({box}) => box)
+                midiEffectBoxes: (au) => boxesOf(au.midiEffects)
                     .sort((a, b) => a.index.getValue() - b.index.getValue()),
                 // Get track boxes for an AU (sorted by index)
-                trackBoxes: (au) => [...au.tracks.pointerHub.incoming()].map(({box}) => box)
+                trackBoxes: (au) => boxesOf(au.tracks)
                     .sort((a, b) => a.index.getValue() - b.index.getValue()),
                 // Get region boxes for a track (unsorted, insertion order)
-                regionBoxes: (track) => [...track.regions.pointerHub.incoming()].map(({box}) => box),
+                regionBoxes: (track) => boxesOf(track.regions),
                 // Get event boxes from a collection (note events, signature events)
-                eventBoxes: (coll) => [...coll.events.pointerHub.incoming()].map(({box}) => box),
+                eventBoxes: (coll) => boxesOf(coll.events),
                 // Get input device boxes for an AU (instruments, effects)
-                inputBoxes: (au) => [...au.input.pointerHub.incoming()].map(({box}) => box),
+                inputBoxes: (au) => boxesOf(au.input),
                 // Get marker boxes from a marker track
-                markerBoxes: (mt) => [...mt.markers.pointerHub.incoming()].map(({box}) => box),
+                markerBoxes: (mt) => boxesOf(mt.markers),
                 // Get aux send boxes for an AU (sorted by index)
-                sendBoxes: (au) => [...au.auxSends.pointerHub.incoming()].map(({box}) => box)
+                sendBoxes: (au) => boxesOf(au.auxSends)
                     .sort((a, b) => (a.index?.getValue?.() ?? 0) - (b.index?.getValue?.() ?? 0)),
                 // Get all audio bus boxes
-                busBoxes: () => [...cur().rootBox.audioBusses.pointerHub.incoming()].map(({box}) => box),
+                busBoxes: () => boxesOf(cur().rootBox.audioBusses),
                 // Get sample boxes from a Playfield instrument
-                sampleBoxes: (pf) => [...pf.samples.pointerHub.incoming()].map(({box}) => box),
+                sampleBoxes: (pf) => boxesOf(pf.samples),
                 // Get note track boxes for an AU (type === 1, sorted by index)
-                noteTrackBoxes: (au) => [...au.tracks.pointerHub.incoming()].map(({box}) => box)
+                noteTrackBoxes: (au) => boxesOf(au.tracks)
                     .sort((a, b) => a.index.getValue() - b.index.getValue())
                     .filter(box => box.type?.getValue?.() === 1),
                 // Get clip boxes from a track
-                clipBoxes: (track) => [...track.clips.pointerHub.incoming()].map(({box}) => box),
+                clipBoxes: (track) => boxesOf(track.clips),
                 // Get all clips from rootBox
-                rootClipBoxes: () => [...cur().rootBox.clips.pointerHub.incoming()].map(({box}) => box),
+                rootClipBoxes: () => boxesOf(cur().rootBox.clips),
                 // Get script device parameters
-                scriptParams: (device) => [...device.parameters.pointerHub.incoming()].map(({box}) => box),
+                scriptParams: (device) => boxesOf(device.parameters),
                 // Get script device samples
-                scriptSamples: (device) => [...device.samples.pointerHub.incoming()].map(({box}) => box),
+                scriptSamples: (device) => boxesOf(device.samples),
                 // Get effect boxes from a chain field (audio or midi)
-                chainBoxes: (field) => [...field.pointerHub.incoming()].map(({box}) => box),
+                chainBoxes: (field) => boxesOf(field),
                 // Get all AU adapters sorted
                 allAUs: () => cur().rootBoxAdapter.audioUnits.adapters(),
                 // Find instrument AU (first non-output, non-bus)
