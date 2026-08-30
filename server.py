@@ -95,7 +95,13 @@ def _log_tool_call(tool_name: str):
         logger.info(f"tool_call: {tool_name}", extra=extra)
     return _finish
 
-mcp = FastMCP("opendaw-mcp")
+# конструкторские дефолты (127.0.0.1:8000) перекрывают env — читаем явно,
+# чтобы задокументированные FASTMCP_HOST/FASTMCP_PORT работали
+mcp = FastMCP(
+    "opendaw-mcp",
+    host=os.environ.get("FASTMCP_HOST", "127.0.0.1"),
+    port=int(os.environ.get("FASTMCP_PORT", "8000")),
+)
 __version__ = "1.391.0"
 DAW_HOST_DIR = os.environ.get("OPENDAW_HOST_DIR", os.path.join(os.path.dirname(__file__), "..", "headless-daw"))
 EXPORT_DIR = os.environ.get("OPENDAW_EXPORT_DIR", os.path.join(os.path.dirname(__file__), "..", "exports"))
@@ -7139,6 +7145,19 @@ Returns: file path, size, and box count.
             return {error: String(e)};
         }
     }""")
+    # фикс 2026-08-29: сериализация складывала b64 только в window-переменную,
+    # файл на диск не писался — проект умирал вместе с браузером.
+    if not (isinstance(result, dict) and result.get("success")):
+        return _wrap_eval(result)
+    b64 = await bridge.evaluate("() => window.__lastProjectB64")
+    if not isinstance(b64, str) or not b64:
+        return _wrap_eval({"error": "save_project: __lastProjectB64 пуст после сериализации"})
+    import base64 as _b64mod
+    filepath = os.path.join(EXPORT_DIR, filename if filename.endswith('.odaw') else filename + '.odaw')
+    with open(filepath, 'wb') as f:
+        f.write(_b64mod.b64decode(b64))
+    result["file"] = filepath
+    result["written_bytes"] = os.path.getsize(filepath)
     return _wrap_eval(result)
 
 @mcp.tool()
