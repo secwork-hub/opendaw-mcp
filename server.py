@@ -14079,7 +14079,7 @@ async def mcp_opendaw_add_instrument_automation(unit_index: int, parameter_name:
         // Determine target box: instrument or specific Playfield sample
         let targetBox = instBox;
         if (sampleIdx >= 0) {{
-            const samples = h.sampleBoxes(instBox);
+            const samples = h.sampleBoxes(instBox)
                 .sort((a, b) => (a.index?.getValue?.() ?? 0) - (b.index?.getValue?.() ?? 0));
             if (sampleIdx >= samples.length) return {{error: "No sample at index " + sampleIdx}};
             targetBox = samples[sampleIdx];
@@ -14146,7 +14146,7 @@ async def mcp_opendaw_list_automatable_fields(unit_index: int, sample_index: int
 
         let targetBox = instBox;
         if (sampleIdx >= 0) {{
-            const samples = h.sampleBoxes(instBox);
+            const samples = h.sampleBoxes(instBox)
                 .sort((a, b) => (a.index?.getValue?.() ?? 0) - (b.index?.getValue?.() ?? 0));
             if (sampleIdx >= samples.length) return {{error: "No sample at index " + sampleIdx}};
             targetBox = samples[sampleIdx];
