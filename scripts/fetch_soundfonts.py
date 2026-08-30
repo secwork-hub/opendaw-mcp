@@ -53,6 +53,11 @@ MANIFEST = {
         "tar.xz",
         True,  # 310 MB — RAM risk in the browser soundfont2 parser
     ),
+    "realfont_2.3.sf2": (
+        "https://files.michan.es/RealFont_2_3.SF2",
+        "raw",
+        True,  # 411 MB GM bank (AUR soundfont-realfont source URL)
+    ),
 }
 
 

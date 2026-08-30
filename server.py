@@ -5983,11 +5983,13 @@ Returns the path to the exported WAV and audio metadata.
                     range: {{ start: startPos, end: endPos }}
                 }};
                 const progress = {{setValue: (v) => {{}}}};
-                // No project.copy() — OfflineEngineRenderer.start() manages loopArea
-                // internally and restores it. The worker gets its own snapshot via
-                // source.toArrayBuffer() inside create(). Deep-copy was the bottleneck.
+                // ponytail: render on a copy (same fix as auto_gain) —
+                // start() on the live project leaves it unable to
+                // offline-render again; the old "no copy, deep-copy was
+                // the bottleneck" comment traded correctness for speed.
+                const projectCopy = h.project.copy();
                 const audioData = await OfflineEngineRenderer.start(
-                    h.project, Option.wrap(exportConfig), progress, undefined, {sample_rate}
+                    projectCopy, Option.wrap(exportConfig), progress, undefined, {sample_rate}
                 );
 
                 const wav = WavFile.encodeFloats(audioData);
@@ -6172,8 +6174,11 @@ Workflow: create_instrument_track(s) → load_audio → place_audio_region(s) �
                 const exportConfig = {{stems: stemsConfig}};
                 const progress = {{setValue: (v) => {{}}}};
                 
+                // ponytail: render on a copy (see auto_gain) — start() leaves
+                // the passed project unable to offline-render again.
+                const projectCopy = h.project.copy();
                 const audioData = await OfflineEngineRenderer.start(
-                    h.project, Option.wrap(exportConfig), progress, undefined, {sample_rate}
+                    projectCopy, Option.wrap(exportConfig), progress, undefined, {sample_rate}
                 );
 
                 const wav = WavFile.encodeFloats(audioData);
@@ -6275,8 +6280,11 @@ The stem includes all effects on that AU's chain (EQ, compression, reverb, etc).
                 const exportConfig = {{stems: stemsConfig}};
                 const progress = {{setValue: (v) => {{}}}};
                 
+                // ponytail: render on a copy (see auto_gain) — start() leaves
+                // the passed project unable to offline-render again.
+                const projectCopy = h.project.copy();
                 const audioData = await OfflineEngineRenderer.start(
-                    h.project, Option.wrap(exportConfig), progress, undefined, {sample_rate}
+                    projectCopy, Option.wrap(exportConfig), progress, undefined, {sample_rate}
                 );
 
                 const wav = WavFile.encodeFloats(audioData);
@@ -6378,8 +6386,11 @@ async def mcp_opendaw_export_dry_stem(unit_index: int, filename: str, sample_rat
                 const exportConfig = {{stems: stemsConfig}};
                 const progress = {{setValue: (v) => {{}}}};
                 
+                // ponytail: render on a copy (see auto_gain) — start() leaves
+                // the passed project unable to offline-render again.
+                const projectCopy = h.project.copy();
                 const audioData = await OfflineEngineRenderer.start(
-                    h.project, Option.wrap(exportConfig), progress, undefined, {sample_rate}
+                    projectCopy, Option.wrap(exportConfig), progress, undefined, {sample_rate}
                 );
 
                 const wav = WavFile.encodeFloats(audioData);
@@ -8195,6 +8206,20 @@ async def mcp_opendaw_auto_gain(target_lufs: float, filename: str = "auto_gain_m
         }}""")
 
         # Render full mix
+        # ponytail(diag): copy and render split into separate evaluates with
+        # timings — a full-mix render stalled for 2h+ while each stem group
+        # alone renders in minutes; this pins whether copy() or start() eats it.
+        copy_result = await bridge.evaluate("""async () => {
+            const h = window.DAW_HELPERS;
+            const t0 = performance.now();
+            window.__projCopy = h.project.copy();
+            return {copy_ms: Math.round(performance.now() - t0)};
+        }""", timeout=1200000)
+        if isinstance(copy_result, dict) and copy_result.get("error"):
+            iterations.append({"iteration": i+1, "error": f"copy: {copy_result['error']}"})
+            break
+        if isinstance(copy_result, dict):
+            print(f"   [auto_gain] iter {i+1}: project copy {copy_result.get('copy_ms')} ms", flush=True)
         render_result = await bridge.evaluate(f"""async () => {{
             const h = window.DAW_HELPERS;
             const OfflineEngineRenderer = window.DAW_OfflineEngineRenderer;
@@ -8203,7 +8228,14 @@ async def mcp_opendaw_auto_gain(target_lufs: float, filename: str = "auto_gain_m
             return new Promise(async (resolve) => {{
                 try {{
                     const progress = {{setValue: (v) => {{}}}};
-                    const audioData = await OfflineEngineRenderer.start(h.project, Option.None, progress, undefined, {sample_rate});
+                    // ponytail: render on a project copy like render_full does —
+                    // start() leaves the passed project in a state where the
+                    // NEXT offline render hangs forever (auto_gain iteration 2).
+                    const projectCopy = window.__projCopy || h.project.copy();
+                    window.__projCopy = null;
+                    const t0 = performance.now();
+                    const audioData = await OfflineEngineRenderer.start(projectCopy, Option.None, progress, undefined, {sample_rate});
+                    const render_ms = Math.round(performance.now() - t0);
                     const wav = WavFile.encodeFloats(audioData);
                     const bytes = new Uint8Array(wav);
                     const chunks = [];
@@ -8213,7 +8245,7 @@ async def mcp_opendaw_auto_gain(target_lufs: float, filename: str = "auto_gain_m
             }}
             const binary = chunks.join("");
                     window.__lastExportB64 = btoa(binary);
-                    resolve({{success: true, samples: audioData.frames[0]?.length || 0}});
+                    resolve({{success: true, samples: audioData.frames[0]?.length || 0, render_ms: render_ms}});
                 }} catch(e) {{
                     resolve({{error: e.message}});
                 }}
@@ -8222,6 +8254,8 @@ async def mcp_opendaw_auto_gain(target_lufs: float, filename: str = "auto_gain_m
         if isinstance(render_result, dict) and render_result.get("error"):
             iterations.append({"iteration": i+1, "error": render_result["error"]})
             break
+        if isinstance(render_result, dict):
+            print(f"   [auto_gain] iter {i+1}: offline render {render_result.get('render_ms')} ms", flush=True)
 
         # Save WAV
         import base64 as b64mod
