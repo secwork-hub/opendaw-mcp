@@ -13,6 +13,7 @@ Path follows the headless-daw layout: <root>/agent-daw/headless-daw.
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -26,7 +27,7 @@ NEW = (
 )
 
 root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(
-    "<agent-daw>/headless-daw"
+    os.environ.get("HEADLESS_DAW_DIR", os.path.expanduser("~/agent-daw/headless-daw"))
 )
 target = root / "node_modules/@opendaw/studio-core/dist/processors.js"
 src = target.read_text()

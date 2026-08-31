@@ -12,6 +12,7 @@ Path follows the headless-daw layout: <root>/agent-daw/headless-daw.
 
 from __future__ import annotations
 
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -21,7 +22,7 @@ NEW = 'const url = "/nam.wasm";'
 TARGETS = ("dist/OfflineEngineRenderer.js", "dist/EngineWorklet.js")
 
 root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(
-    "<agent-daw>/headless-daw"
+    os.environ.get("HEADLESS_DAW_DIR", os.path.expanduser("~/agent-daw/headless-daw"))
 )
 core = root / "node_modules/@opendaw/studio-core"
 for rel in TARGETS:

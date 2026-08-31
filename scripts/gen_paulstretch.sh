@@ -2,8 +2,8 @@
 # Start Vite, generate Paulstretch preset, kill Vite — all in one process
 set -e
 
-VITE_DIR="<agent-daw>/headless-daw"
-MCP_DIR="<agent-daw>/opendaw-mcp"
+VITE_DIR="${HEADLESS_DAW_DIR:-$HOME/agent-daw/headless-daw}"
+MCP_DIR="${OPENMCP_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"
 
 # Start Vite on 5174
 cd "$VITE_DIR"
