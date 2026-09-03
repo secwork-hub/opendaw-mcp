@@ -33,8 +33,15 @@ clean:
 
 # Local pre-push gate (GitHub Actions disabled account-wide, issue #80).
 # Runs the offline CI checks; fast subset instead of the 23m full suite.
+# The two doc guards mirror ci.yml: they are the only enforcement that exists,
+# since Actions never runs. Both drifted red on the public repo before this —
+# count_skills crashed on the flat SKILLS/ layout, and reference.md lagged a
+# newly registered tool.
 gate:
 	python scripts/check_tool_registry.py
+	python scripts/check_repo_consistency.py
+	python scripts/gen_tool_docs.py
+	git diff --exit-code docs/tools/reference.md
 	python assistant.py --selftest
 	ruff check server.py opendaw_mcp assistant.py
 	python -m pytest tests/test_lite_mode.py tests/test_opendaw_mcp.py tests/test_phase_mode.py -q

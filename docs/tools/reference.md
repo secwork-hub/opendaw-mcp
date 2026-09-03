@@ -1,10 +1,10 @@
 # Tool Reference
 
-Auto-generated from `server.py`. **553 MCP tools.**
+Auto-generated from `server.py`. **554 MCP tools.**
 
 | Category | Count |
 |---|---|
-| Create / Modify | 303 |
+| Create / Modify | 304 |
 | Destructive | 15 |
 | Other | 143 |
 | Read-only | 77 |
@@ -37,7 +37,7 @@ Auto-generated from `server.py`. **553 MCP tools.**
 | `mcp_opendaw_apply_contour` |  | `unit_index`, `track_index`, `region_index`, `contour`, `range_semitones`, `snap_to_scale`, `root`, `preserve_first`, `preserve_last` | Apply a melodic contour shape to existing notes. |
 | `mcp_opendaw_apply_full_mix` |  | `genre`, `unit_index`, `num_tracks`, `master_lufs` | Apply a complete mix in one call — genre-aware processing chains on every track + mastering. |
 | `mcp_opendaw_apply_genre_humanization` |  | `genre`, `unit_index`, `drum_track`, `bass_track`, `harmony_track`, `melody_track`, `has_4th_track` | Apply genre-aware humanization to arrangement tracks — makes programmed MIDI feel alive. |
-| `mcp_opendaw_apply_genre_mix` |  | `genre`, `unit_index`, `num_tracks`, `sidechain` | Apply genre-specific mixing effects to tracks after creating an arrangement. |
+| `mcp_opendaw_apply_genre_mix` |  | `genre`, `unit_index`, `num_tracks`, `sidechain`, `only_role` | Apply genre-specific mixing effects to tracks after creating an arrangement. |
 | `mcp_opendaw_apply_mix_preset` |  | `preset` | Apply a mix preset to all audio units in one call — volume, pan, mute, solo. |
 | `mcp_opendaw_apply_rhythm_pattern` |  | `unit_index`, `track_index`, `region_index`, `rhythm_string`, `onset_grid`, `grid`, `velocity_mode`, `duration_mode` | Apply a rhythmic pattern to existing notes — reposition onsets to match a target grid. |
 | `mcp_opendaw_apply_sidechain` |  | `unit_index`, `track_index`, `bars`, `start_beat`, `depth`, `attack`, `release`, `kick_interval` | Apply sidechain ducking via volume automation — the classic pumping/breathing effect. |
@@ -207,7 +207,7 @@ Auto-generated from `server.py`. **553 MCP tools.**
 | `mcp_opendaw_create_soul_arrangement` |  | `bpm`, `bars`, `root`, `octave`, `unit_index`, `drum_track`, `bass_track`, `keys_track`, `horns_track`, `start_beat`, `velocity` | Create a full soul arrangement — gospel drums + melodic bass + Rhodes chords + horn stabs across 4 tracks. |
 | `mcp_opendaw_create_stab` |  | `chords`, `rhythm`, `unit_index`, `track_index`, `start_beat`, `octave`, `velocity`, `length_beats`, `stab_duration` | Create rhythmic stabs — short chord jabs that define house, disco, funk. |
 | `mcp_opendaw_create_stutter` |  | `pitches`, `rate`, `pattern`, `repeat_count`, `accent_pattern`, `velocity_ramp`, `gate`, `pitch_jitter`, `unit_index`, `track_index`, `start_beat`, `velocity`, `seed` | Create a stutter edit — rapid rhythmic repetitions with evolving rate and dynamics. |
-| `mcp_opendaw_create_synth_track` |  | `name`, `synth_type` | Create a new instrument audio unit with a synthesizer device and a note track. |
+| `mcp_opendaw_create_synth_track` |  | `name`, `synth_type`, `soundfont_uuid`, `preset_index` | Create a new instrument audio unit with a synthesizer device and a note track. |
 | `mcp_opendaw_create_synthwave_arrangement` |  | `bpm`, `bars`, `root`, `octave`, `unit_index`, `drum_track`, `bass_track`, `pad_track`, `lead_track`, `start_beat`, `velocity` | Create a full synthwave arrangement — retro drums + arpeggiated bass + dreamy pads + nostalgic lead across 4 tracks. |
 | `mcp_opendaw_create_taiko_ensemble` |  | `bars`, `style`, `velocity`, `unit_index`, `track_index`, `start_beat`, `odaiko_pitch`, `chu_daiko_pitch`, `shime_pitch`, `atarigane_pitch` | Create a Japanese taiko ensemble — kumi-daiko group drumming with dramatic dynamics. |
 | `mcp_opendaw_create_tala` |  | `tala_name`, `cycles`, `laya`, `velocity`, `unit_index`, `track_index`, `start_beat` | Create an Indian classical tala — cyclic rhythmic structure with vibhag sections and tali/khali markings. |
@@ -238,11 +238,12 @@ Auto-generated from `server.py`. **553 MCP tools.**
 | `mcp_opendaw_create_warp_marker` |  | `unit_index`, `track_index`, `region_index`, `position_beats`, `seconds` | Add a warp marker to a time-stretched or pitch-stretched audio region. |
 | `mcp_opendaw_import_audio_to_tracks` |  | `file_path`, `mode`, `start_beat`, `bpm` | Import an audio file into the DAW, optionally split into stems on separate tracks. |
 | `mcp_opendaw_import_dawproject` |  | `filename` | Import a .dawproject file into the current session. |
-| `mcp_opendaw_import_midi` |  | `file_path`, `unit_index`, `track_index`, `offset_beats` | Import a MIDI file and create note events on a note track. |
+| `mcp_opendaw_import_midi` |  | `file_path`, `unit_index`, `track_index`, `offset_beats`, `legato` | Import a MIDI file and create note events on a note track. |
 | `mcp_opendaw_import_preset` |  | `preset_b64` | Import a preset (base64-encoded binary) as a new audio unit. |
 | `mcp_opendaw_load_audio` |  | `file_path`, `name` | Load an audio file (WAV/MP3/FLAC/OGG) into the DAW project. |
 | `mcp_opendaw_load_effect_preset` |  | `filepath`, `unit_index` | Load a .opb preset file into the DAW and apply it to an audio unit. |
 | `mcp_opendaw_load_project` |  | `filename` | Load a previously saved project from a .odaw file. |
+| `mcp_opendaw_load_soundfont` |  | `file_path`, `name` | Load an SF2 soundfont into the browser's soundfont storage (OPFS). |
 | `mcp_opendaw_place_audio_region` |  | `sample_id`, `unit_index`, `start_beat`, `track_index` | Place a previously loaded audio sample as a region on a track. |
 | `mcp_opendaw_set_articulation` |  | `unit_index`, `track_index`, `region_index`, `articulation`, `staccato_ratio`, `micro_gap` | Set articulation for notes — legato, staccato, or tenuto. |
 | `mcp_opendaw_set_audio_region_fade` |  | `unit_index`, `track_index`, `region_index`, `fade_in`, `fade_out`, `in_slope`, `out_slope` | Set fade in/out on an audio region. |

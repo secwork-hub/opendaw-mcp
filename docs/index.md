@@ -19,10 +19,10 @@ Control every aspect of music production from your LLM agent: synths, effects, M
 
 ## Quick numbers
 
-- **553** MCP tools (`mcp_opendaw_*` prefix)
+- **554** MCP tools (`mcp_opendaw_*` prefix)
 - **226** Python examples
 - **134** DSP scripts (Werkstatt / Apparat / Spielwerk)
-- **12** agent skills
+- **2** agent skill docs
 - **6139** unit + E2E tests
 - **0** ruff errors
 

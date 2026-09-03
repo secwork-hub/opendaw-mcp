@@ -42,11 +42,20 @@ def count_mcp_tools(root: str) -> int:
 
 
 def count_skills(root: str) -> int:
+    # Two layouts exist: the published repo ships flat SKILLS/*.md, working trees
+    # may carry the nested skills/<name>/SKILL.md form. Counting only the nested
+    # one raised FileNotFoundError on the published tree and turned the CI
+    # consistency step red on every push. Flat wins so one README marker fits both.
+    flat_dir = os.path.join(root, "SKILLS")
+    if os.path.isdir(flat_dir):
+        return sum(1 for f in os.listdir(flat_dir) if f.endswith(".md"))
+
     skills_dir = os.path.join(root, "skills")
+    if not os.path.isdir(skills_dir):
+        return 0
     return sum(
         1 for d in os.listdir(skills_dir)
-        if os.path.isdir(os.path.join(skills_dir, d))
-        and os.path.isfile(os.path.join(skills_dir, d, "SKILL.md"))
+        if os.path.isfile(os.path.join(skills_dir, d, "SKILL.md"))
     )
 
 

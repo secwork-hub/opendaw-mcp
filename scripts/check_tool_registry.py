@@ -33,7 +33,8 @@ if str(REPO_ROOT) not in sys.path:
 # Tightened to the true count after reconciling the 525-vs-557 drift (#78):
 # 28 previously undecorated compose/mix helpers were registered, and env-gated
 # task_* tools are excluded from the default surface. Raise in a reviewed commit.
-MIN_REGISTERED_TOOLS = 553
+# 554 = 553 + mcp_opendaw_load_soundfont.
+MIN_REGISTERED_TOOLS = 554
 
 # A count alone does not prove the important tools survived a refactor, so pin
 # the entry points that everything else builds on.

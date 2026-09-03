@@ -1,6 +1,6 @@
 # openDAW MCP Tool Catalog
 
-553 MCP tools for headless openDAW control via Playwright bridge.
+554 MCP tools for headless openDAW control via Playwright bridge.
 
 ## Project & Info (12)
 - `get_full_project_state` — Get a complete snapshot of the project — all AUs, tracks, regions, effects, mixer state.
