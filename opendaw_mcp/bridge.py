@@ -8,6 +8,8 @@ DAW's V8 context where the project model lives.
 import asyncio
 import logging
 import os
+import time
+from collections import Counter, deque
 
 from playwright.async_api import async_playwright
 
@@ -60,6 +62,20 @@ def _chromium_args() -> list[str]:
     return args + extra
 
 
+# ponytail: что считать в консоли страницы. "render:"/"project.copy"/"encode" —
+# console.timeEnd из render_full (единственный прибор стоимости рендера),
+# "fallback scan" — провайдер не нашёл uuid и пошёл сканировать ВЕСЬ boxGraph
+# (headless-daw/src/main.ts:119-133), то есть O(боксы) на каждый сэмпл.
+_CONSOLE_KEYS = ("sampleProvider", "fallback scan", "exact UUID", "save sample",
+                 "render:", "project.copy", "encode", "error", "Error")
+# ponytail: 200 строк мало. Один DAW_startEngine логирует по строке на бокс
+# (main.ts:327-331 = 2174 строки на проект такого размера) и вытесняет из кольца
+# ВСЕ ошибки загрузки сэмплов (717 штук) ещё до того, как их кто-то прочитал. Счётчики этого
+# не заменяют: по counts={'Error': 717} текст ошибки не восстановить, а без текста
+# «квота OPFS» и «сэмпл не найден» неразличимы. 6000×~200 Б ≈ 1.2 МБ — не цена.
+_CONSOLE_RING = 6000
+
+
 class HeadlessDawBridge:
     """Playwright bridge to headless openDAW."""
 
@@ -68,6 +84,26 @@ class HeadlessDawBridge:
         self.playwright = None
         self.browser = None
         self._start_lock = asyncio.Lock()
+        self._console = deque(maxlen=_CONSOLE_RING)
+        self._console_n = Counter()
+        self._console_t0 = time.monotonic()
+
+    def console_tail(self, n=40, only=None):
+        """Последние сообщения консоли страницы (см. page.on("console") в start).
+
+        only — подстрока-фильтр (например "save sample" или "render:").
+        """
+        rows = [r for r in self._console if not only or only in r]
+        return rows[-n:]
+
+    def console_counts(self):
+        """Точные счётчики по ключевым подстрокам консоли (см. _CONSOLE_KEYS).
+
+        Кольцо на 200 строк не годится для счёта: sample-провайдер логирует КАЖДЫЙ
+        fetch, то есть сотни-тысячи строк на рендер. Счётчик даёт цену рендера
+        (сколько резолвов ушло в O(боксы) fallback-скан) без хранения лога.
+        """
+        return dict(self._console_n)
 
     async def start(self):
         # Guard against concurrent tool calls racing to launch the browser:
@@ -114,6 +150,30 @@ class HeadlessDawBridge:
             self.browser = await self.playwright.chromium.launch(**launch_opts)
             self.page = await self.browser.new_page(ignore_https_errors=True)
         await self.page.goto(DAW_URL, timeout=15000)
+        # ponytail: консоль страницы — единственный прибор рендера (console.time
+        # «project.copy»/«render»/«encode» в render_full и логи sample-провайдера).
+        # Без неё «рендер идёт 20 минут» неотличим от «рендер завис», а хукать
+        # console из JS нельзя (Object.keys(console) === [] в Chromium).
+        # Гейт DAW_CONSOLE_HOOK=0 для A/B: слушатель консоли стоит дорого —
+        # sample-провайдер логирует console.debug на каждый fetch, а каждое
+        # сообщение уезжает в Python через CDP (сериализация + IPC в renderer).
+        self._console = deque(maxlen=_CONSOLE_RING)
+        self._console_n = Counter()
+        self._console_t0 = time.monotonic()
+
+        def _on_console(m):
+            # Относительное время в каждой строке: без него кольцо — свалка, а с ним
+            # — таймлайн. Только он отличает «движок 200 с молча считает» (последняя
+            # строка свежая) от «загрузка встала и дальше тишина» (последняя строка
+            # на 30-й секунде, таймаут на 240-й).
+            text = f"{time.monotonic() - self._console_t0:7.1f}s {m.type}:{m.text}"
+            self._console.append(text[:300])
+            for key in _CONSOLE_KEYS:
+                if key in text:
+                    self._console_n[key] += 1
+
+        if os.environ.get("DAW_CONSOLE_HOOK", "1") != "0":
+            self.page.on("console", _on_console)
         # Wait until a Project is reachable via any supported host surface and the
         # box/factory/enum globals used by the helper are present. Two hosts are
         # supported: creative-studio headless-daw (window.DAW + deferred
@@ -164,6 +224,57 @@ class HeadlessDawBridge:
             const cur = () => window.DAW
                 || (window.opendaw && window.opendaw.service && window.opendaw.service.project)
                 || bootProject;
+            // ponytail: корень «рендер идёт 15+ минут» И «один сэмпл на все
+            // размещения». render_full и шесть его братьев делают h.project.copy() и
+            // стартуют OfflineEngineRenderer на копии. Провайдер сэмплов
+            // (headless-daw/src/main.ts:92-139) сначала смотрит localAudioBuffers по
+            // uuid и только при промахе идёт в поиск по графам. Карты привязаны к
+            // uuid ОРИГИНАЛА (server.py _SAMPLE_BIND_JS), а у копии адреса свои —
+            // поэтому без обёртки каждый из 717 fetch промахивается и fallback
+            // (main.ts:119-133) отдаёт ПЕРВЫЙ резолвимый fileName: быстро, но
+            // материально неверно (один сэмпл на все размещения).
+            // Одно лишь переключение renderBoxGraphRef на копию даёт правильный
+            // сэмпл, но оставляет поиск: 717 fetch × boxes() копии. Замер
+            // 2026-09-03 (run #10, heal ON, только setRenderBoxGraph): рендер
+            // >4.5 мин, renderer-child 859 MB, WAV нет — убит. Поэтому здесь же
+            // один проход заполняет localAudioBuffers адресами копии: line 92
+            // попадает сразу, поиск не запускается вовсе — O(боксы) один раз
+            // вместо O(боксы²) на рендер.
+            // Обёртка над copy() чинит все 7 путей одним местом. main.ts не правим:
+            // страница живёт на vite dev (:5174), правка = HMR-перезагрузка и потеря
+            // несохранённого проекта у живой сессии.
+            const bindCopy = (p) => {
+                if (!p || typeof p.copy !== 'function' || p.__dawCopyBound) return p;
+                const orig = p.copy.bind(p);
+                p.copy = () => {
+                    const c = orig();
+                    try {
+                        if (c && c.boxGraph) {
+                            if (typeof window.DAW_setRenderBoxGraph === 'function')
+                                window.DAW_setRenderBoxGraph(c.boxGraph);
+                            const loc = window.DAW_localAudioBuffers;
+                            const byName = window.DAW_fileNameToAudioBuffer;
+                            let n = 0;
+                            if (loc && byName) {
+                                for (const b of c.boxGraph.boxes()) {
+                                    if (!b || b.constructor?.name !== 'AudioFileBox') continue;
+                                    const fn = b.fileName?.getValue?.();
+                                    const buf = fn ? byName.get(fn) : null;
+                                    if (!buf) continue;
+                                    loc.set(String(b.address), buf);
+                                    n++;
+                                }
+                            }
+                            // прибор: сколько адресов копии привязано (0 = карты пусты)
+                            window.__dawCopyBind = n;
+                        }
+                    } catch (e) { /* рендер важнее бинда: останется поиск по графу */ }
+                    return c;
+                };
+                try { Object.defineProperty(p, '__dawCopyBound', { value: true }); }
+                catch (e) { p.__dawCopyBound = true; }
+                return p;
+            };
             const InstrumentFactories = window.DAW_InstrumentFactories;
             // @opendaw >= 0.2.4/0.3.2: chain/collection fields became lib-std
             // Options or wrappers (AudioUnitTracks) and collections lost
@@ -290,7 +401,7 @@ class HeadlessDawBridge:
                 // Project shortcuts
                 // Project shortcuts — getters so they track the live project
                 // (window.DAW) instead of the boot-time capture.
-                get project() { return cur(); },
+                get project() { return bindCopy(cur()); },
                 get api() { return cur().api; },
                 get boxGraph() { return cur().boxGraph; },
                 get editing() { return cur().editing; },

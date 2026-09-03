@@ -1143,6 +1143,10 @@ name: Optional display name (defaults to filename).
             }}
         }});
     }}""")
+    # ponytail: карта по имени только что стала валидной — привязать её к box uuid
+    # и инвалидировать loader'ы, иначе рендер отдаст нули (см. _SAMPLE_BIND_JS).
+    if isinstance(result, dict) and result.get("success"):
+        result["sample_bind"] = await _bind_sample_loaders(fname)
     return _wrap_eval(result)
 
 @mcp.tool()
@@ -7160,6 +7164,63 @@ Returns: file path, size, and box count.
     result["written_bytes"] = os.path.getsize(filepath)
     return _wrap_eval(result)
 
+# ponytail: корень «тихого рендера». GlobalSampleLoaderManager создаёт loader'ы
+# при загрузке проекта, когда карты сэмплов ещё пусты, и при state="error"
+# getAudioData реджектит СОХРАНЁННОЙ причиной, повторно провайдера не зовёт
+# (node_modules/@opendaw/studio-core/dist/samples/GlobalSampleLoaderManager.js:68-90).
+# Итог — рендер из живого движка отдаёт нули (замер: 92254208 байт тишины).
+# Инвалидация штатным API снимает отравление и заодно persists в OPFS
+# («save sample 'samples/v2/<uuid>'»). Зовётся с обоих концов, потому что порядок
+# load_project/load_audio не фиксирован: карты должны быть привязаны к box uuid
+# в тот момент, когда обе половины (бокс и буфер) уже существуют.
+# Замер 2026-09-03: 717 AudioFileBox, sweep 2.8 s, RENDER 18.4 s has_audio=True,
+# max_sample 0.7507, dur=210.24 s (0.088× реального времени).
+#
+# ФИЛЬТР ПО ИМЕНИ ОБЯЗАТЕЛЕН для load_audio: server.py:1449 создаёт ОТДЕЛЬНЫЙ
+# AudioFileBox на каждое размещение (h.uuid.generate()), то есть 717 боксов на 6
+# файлов. Полный sweep на каждый load_audio — это O(боксы × сэмплы) инвалидаций,
+# а каждая инвалидация тянет peaks + SampleStorage.save в OPFS на свой uuid.
+_SAMPLE_BIND_JS = """async () => {
+  const only = __FNAME__;
+  const bg = window.DAW.boxGraph;
+  if (typeof window.DAW_setRenderBoxGraph === "function") window.DAW_setRenderBoxGraph(bg);
+  const byName = window.DAW_fileNameToAudioBuffer, loc = window.DAW_localAudioBuffers;
+  const U = window.DAW_UUID, sm = window.DAW_sampleManager;
+  const seen = new Set();
+  let bound = 0, invalidated = 0, noBuffer = 0, matched = 0;
+  for (const b of bg.boxes()) {
+    if (!b || b.constructor?.name !== "AudioFileBox") continue;
+    const id = String(b.address);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const fn = b.fileName && b.fileName.getValue ? b.fileName.getValue() : null;
+    if (only && fn !== only) continue;
+    matched++;
+    const buf = fn ? byName.get(fn) : null;
+    if (!buf) { noBuffer++; continue; }
+    if (!loc.has(id)) { loc.set(id, buf); bound++; }
+    sm.invalidate(U.parse(id));
+    invalidated++;
+  }
+  return {audioFileBoxes: seen.size, matched, bound, invalidated, noBuffer};
+}"""
+
+
+async def _bind_sample_loaders(fname: str = ""):
+    """Привязать буферы к uuid AudioFileBox и снять отравление loader'ов.
+
+    fname="" — весь граф (конец load_project), иначе только боксы этого имени
+    (конец load_audio). Возвращает счётчики sweep'а (dict) либо None. Не абортит
+    вызвавший тул: отсутствие сэмплов на момент вызова — норма (load_project идёт
+    до load_audio), починка повторится на следующем конце. Внутри JS нет ни одного
+    await, поэтому висящего page.evaluate (он не принимает timeout) тут быть не может.
+    """
+    js = _SAMPLE_BIND_JS.replace("__FNAME__", json.dumps(fname or ""))
+    try:
+        return await bridge.evaluate(js, 180000)
+    except Exception:
+        return None
+
 @mcp.tool()
 async def mcp_opendaw_load_project(filename: str) -> str:
     """Load a previously saved project from a .odaw file.
@@ -7190,6 +7251,9 @@ Returns: box count and confirmation.
             return {{error: String(e), stack: e.stack?.substring(0, 300)}};
         }}
     }}""")
+    # ponytail: loader'ы уже созданы и отравлены (карты были пусты) — снять яд.
+    if isinstance(result, dict) and result.get("success"):
+        result["sample_bind"] = await _bind_sample_loaders()
     return _wrap_eval(result)
 
 @mcp.tool()
