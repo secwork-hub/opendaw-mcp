@@ -122,10 +122,13 @@ The image builds the openDAW headless host ([openDAW-headless](https://github.co
 ## Development
 
 ```bash
-pip install -e ".[dev]"
+pip install -e ".[dev]"   # uv-managed venv has no pip: uv pip install -e ".[dev]"
+make gate                 # registry + consistency + docs + selftest + ruff + pytest
 python -m pytest tests/ -q
 ruff check server.py opendaw_mcp
 ```
+
+`make gate` is the pre-push check; nothing runs it for you.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for internals and [TOOL_CATALOG.md](TOOL_CATALOG.md) for the full tool list.
 
