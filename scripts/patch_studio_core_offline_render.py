@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Re-apply the offline-render deadlock patches to @opendaw/studio-core.
 
-Three independent hangs, one symptom: OfflineEngineRenderer.render() spins in
+Four independent hangs, one symptom: OfflineEngineRenderer.render() spins in
 `while (!await queryLoadingComplete()) Wait.timeSpan(100)` forever.
 
 1. samples/GlobalSampleLoaderManager.js — the AWAITED OPFS `SampleStorage.save`
@@ -24,10 +24,21 @@ Three independent hangs, one symptom: OfflineEngineRenderer.render() spins in
    fetchAudio/fetchSoundfont hang. Guard both with a current-state replay. The
    2026-08-28 studio-core update silently reverted this one, which is why it
    lives in a script and not in a hand edit.
+4. soundfont/DefaultSoundfontLoader.js — #fetch awaited the OPFS
+   `SoundfontStorage.save` before `#setState({type:"loaded"})`. That save posts
+   2 Workers.Opfs.write msgs into the SAME single multiplexed worker as item 1,
+   so the flood that stalls sample writes stalls soundfont loads too, and
+   Promises.tryCatch cannot catch a promise that never settles. Same fix shape
+   as item 1.
 
-Verified together by r20 on practice2_tripmix_v2.odaw (2174 boxes / 717
-AudioFileBoxes): render 11.5s, has_audio=True, sampleManager 1434/1434 loaded,
-pEmpty:0, noTransition:0, pending:0, dur 210.24s, TILE_CHECK OK.
+Items 1-3 verified together by r20 on a 2174-box / 717-AudioFileBox tri-mix
+project: render 11.5s, has_audio=True, sampleManager 1434/1434 loaded,
+pEmpty:0, noTransition:0, pending:0, dur 210.24s, TILE_CHECK OK. r21 re-ran the
+same project with item 4 in place and got the same numbers (render 11.7s,
+1434/1434, pEmpty:0, noTransition:0, pending:0, dur 210.24s, TILE_CHECK OK,
+RATE 0.056). That is a NON-REGRESSION proof, nothing more: the tri-mix has no
+soundfont boxes, so item 4 is still unexercised end to end and needs a project
+that actually loads a bank.
 
 Idempotent; re-run after any `npm install` in headless-daw. Then drop the vite
 pre-bundle AND restart — a restart alone keeps serving a stale
@@ -160,6 +171,49 @@ PATCHES = (
                     subscription.terminate();
                 }
             }),''',
+    ),
+    (
+        "dist/soundfont/DefaultSoundfontLoader.js",
+        'SoundfontStorage save failed (non-fatal):',
+        '''        const [file, meta] = fetchResult.value;
+        const storeResult = await Promises.tryCatch(SoundfontStorage.get().save({ uuid: this.#uuid, file, meta }));
+        if (storeResult.status === "resolved") {
+            const { status, value: SoundFont2, error } = await ExternalLib.SoundFont2();
+            if (status === "rejected")
+                return console.warn(error);
+            this.#soundfont = Option.wrap(new SoundFont2(new Uint8Array(file)));
+            this.#meta = Option.wrap(meta);
+            this.#setState({ type: "loaded" });
+        }
+        else {
+            const error = storeResult.error;
+            console.warn(error);
+            const reason = error instanceof Error ? error.message : String(error);
+            this.#setState({ type: "error", reason });
+        }''',
+        '''        const [file, meta] = fetchResult.value;
+        // ponytail: twin of the sample-loader fix above. The OPFS save is a
+        // persistent cache, NOT part of the loaded transition the offline render
+        // waits on: SoundfontStorage.save posts 2 Workers.Opfs.write msgs into
+        // the SAME single multiplexed worker that the ~2151 concurrent sample
+        // writes stall, and Promises.tryCatch catches a REJECTION, not a promise
+        // that never settles. Awaiting it orphaned the loader in its initial
+        // "progress" state with no future transition, so fetchSoundfont never
+        // settled and queryLoadingComplete spun forever. Build the SoundFont2
+        // from the in-memory bytes and setState first, then fire-and-forget.
+        // Dropping the awaited error branch loses nothing: a partial/torn cache
+        // is self-healing, because #get's SoundfontStorage.load rejects on the
+        // missing half and re-fetches from the provider.
+        // Ceiling: if the OPFS soundfont cache ever becomes load-bearing, await
+        // the save AFTER setState instead of dropping the await.
+        const { status, value: SoundFont2, error } = await ExternalLib.SoundFont2();
+        if (status === "rejected")
+            return console.warn(error);
+        this.#soundfont = Option.wrap(new SoundFont2(new Uint8Array(file)));
+        this.#meta = Option.wrap(meta);
+        this.#setState({ type: "loaded" });
+        SoundfontStorage.get().save({ uuid: this.#uuid, file, meta })
+            .catch(err => console.warn("SoundfontStorage save failed (non-fatal):", err));''',
     ),
 )
 
