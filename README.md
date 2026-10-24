@@ -1,5 +1,10 @@
 # opendaw-mcp
 
+<!-- badges:start -->
+[![Featured on Twelve Tools](https://twelve.tools/badge0-white.svg)](https://twelve.tools)
+<!-- badges:end -->
+
+
 <!-- REPO-METRICS: tools=554 skills=2 dsp=134 examples=226 -->
 
 [![CI](https://github.com/ameobius-ai/opendaw-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/ameobius-ai/opendaw-mcp/actions/workflows/ci.yml)
