@@ -1,25 +1,40 @@
+![opendaw-mcp — Your agent. A real DAW.](assets/brand/readme-cover.svg)
+
 # opendaw-mcp
 
-<!-- badges:start -->
-[![Featured on Twelve Tools](https://twelve.tools/badge0-white.svg)](https://twelve.tools)
-<!-- badges:end -->
+**Give your AI agent control of a real DAW.**
 
+An MCP server for [openDAW](https://github.com/andremichelle/openDAW), a browser-based digital audio workstation. Create tracks and notes, route effects, mix, and render audio through an AI agent.
+
+[Quick start](#quick-start) · [Workflow assistant](#assistant--session-aware-chat-reaassist-style) · [Tool catalog](TOOL_CATALOG.md) · [Examples](examples/)
+
+## How it works
+
+```text
+AI agent → MCP (stdio/SSE) → Python → Playwright → headless Chromium → openDAW
+```
+
+The server drives a real openDAW instance via `page.evaluate()`. Project state lives in the browser's V8 context; Chromium starts lazily on the first DAW tool call.
+
+**Start with lite mode**, the default. Use full mode when you need the complete tool surface; see [mode configuration](#lite-mode--recommended-for-weak-machines).
 
 <!-- REPO-METRICS: tools=554 skills=2 dsp=134 examples=226 -->
 
-[![CI](https://github.com/ameobius-ai/opendaw-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/ameobius-ai/opendaw-mcp/actions/workflows/ci.yml)
+<details>
+<summary>Repository metrics and recognition</summary>
+
 [![MCP Tools](https://img.shields.io/badge/MCP%20Tools-554-brightgreen)](TOOL_CATALOG.md)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-2-blue)](SKILLS/)
 [![DSP Scripts](https://img.shields.io/badge/DSP%20Scripts-134-orange)](scripts/)
 [![Examples](https://img.shields.io/badge/Examples-226-blue)](examples/)
 
-MCP server for agent-native control of [openDAW](https://github.com/andremichelle/openDAW) — a browser-based digital audio workstation. Exposes 500+ tools (tracks, notes, effects, mixing, rendering) over the Model Context Protocol for AI agents (Claude, GPT, etc.).
+<!-- badges:start -->
+[![Featured on Twelve Tools](https://twelve.tools/badge0-white.svg)](https://twelve.tools)
+<!-- badges:end -->
 
-```
-AI agent ── MCP (stdio/SSE) ──▶ Python server ── Playwright ──▶ headless Chromium ──▶ openDAW
-```
+</details>
 
-The server drives a real openDAW instance in headless Chromium via `page.evaluate()`. All project state lives in the browser's V8 context. Chromium starts lazily on the first tool call.
+**Checks:** run the local [`make gate`](#development) before pushing. This project does not rely on a passing GitHub Actions badge.
 
 ## Quick start
 
