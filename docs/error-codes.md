@@ -1,7 +1,7 @@
 # Error Code Reference
 
 Stable error codes returned by opendaw-mcp tools (foundation slice of
-[#31](https://github.com/ameobius-ai/opendaw-mcp/issues/31)).
+[#31](https://gitlab.com/ameobius-ai/opendaw-mcp/-/issues/31)).
 
 Tool error responses are JSON objects with:
 
