@@ -38,7 +38,11 @@ default:
 gate:python:
   image: python:3.12-slim
   script:
-    - pip install --cache-dir .cache/pip "mcp>=1.27,<2" playwright pytest ruff numpy scipy pyloudnorm
+    # The repo's own dependency set: `mcp>=1.27,<2`, `playwright`, `mido` and
+    # the dev extras (pytest, ruff, numpy, scipy, pyloudnorm). Installing the
+    # extras is the contract -- a hand-written list silently misses a runtime
+    # import (it did: `mido`).
+    - pip install --cache-dir .cache/pip -e ".[dev]"
     # Python syntax check
     - python -m py_compile server.py
     # Check for hardcoded paths
