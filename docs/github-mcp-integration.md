@@ -142,5 +142,5 @@ Wait for rate limit reset, use authenticated requests, implement request caching
 ## Support
 
 For issues or questions:
-- GitHub Issues: https://github.com/ameobius-ai/opendaw-mcp/issues
-- Discussions: https://github.com/ameobius-ai/opendaw-mcp/discussions
+- Issues: https://gitlab.com/ameobius-ai/opendaw-mcp/-/issues
+- Discussions (issue tracker): https://gitlab.com/ameobius-ai/opendaw-mcp/-/issues

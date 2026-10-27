@@ -41,11 +41,11 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/ameobius-ai/opendaw-mcp"
-Documentation = "https://ameobius-ai.github.io/opendaw-mcp/"
-Repository = "https://github.com/ameobius-ai/opendaw-mcp"
-Issues = "https://github.com/ameobius-ai/opendaw-mcp/issues"
-Changelog = "https://ameobius-ai.github.io/opendaw-mcp/changelog/"
+Homepage = "https://gitlab.com/ameobius-ai/opendaw-mcp"
+Documentation = "https://ameobius-ai.gitlab.io/tools/opendaw-mcp/"
+Repository = "https://gitlab.com/ameobius-ai/opendaw-mcp"
+Issues = "https://gitlab.com/ameobius-ai/opendaw-mcp/-/issues"
+Changelog = "https://gitlab.com/ameobius-ai/opendaw-mcp/-/blob/main/docs/changelog.md"
 
 [project.scripts]
 opendaw-mcp = "server:main"

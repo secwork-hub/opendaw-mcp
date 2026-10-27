@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Any
 
-DOCS_BASE = "https://github.com/ameobius-ai/opendaw-mcp/blob/main/docs/error-codes.md"
+DOCS_BASE = "https://gitlab.com/ameobius-ai/opendaw-mcp/-/blob/main/docs/error-codes.md"
 
 # Stable E-codes by category (see docs/error-codes.md):
 #   E1xxx configuration, E2xxx connection/bridge, E3xxx tool execution,
