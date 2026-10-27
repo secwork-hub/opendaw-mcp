@@ -38,6 +38,16 @@ default:
 gate:python:
   image: python:3.12-slim
   script:
+    # Node for the three DSP syntax tests (tests/test_utils.py runs
+    # `node -c scripts/*.js`). The slim image has no node and no apt index,
+    # so node comes from the official tarball -- no packages, no CA bundle,
+    # just one file over the proxy.
+    - |
+      NODE_VER=22.20.0
+      python3 -c "import urllib.request; urllib.request.urlretrieve('https://nodejs.org/dist/v${NODE_VER}/node-v${NODE_VER}-linux-x64.tar.gz', '/tmp/node.tar.gz')"
+      tar -xzf /tmp/node.tar.gz -C /opt
+      export PATH="/opt/node-v${NODE_VER}-linux-x64/bin:$PATH"
+      node --version
     # The repo's own dependency set: `mcp>=1.27,<2`, `playwright`, `mido` and
     # the dev extras (pytest, ruff, numpy, scipy, pyloudnorm). Installing the
     # extras is the contract -- a hand-written list silently misses a runtime
@@ -60,7 +70,7 @@ gate:python:
     - python -m pytest tests/ -q --tb=short -rfE
 
 gate:dsp:
-  image: node:20-bookworm
+  image: node:22-bookworm
   script:
     # Validate DSP scripts exist and syntax
     - |
