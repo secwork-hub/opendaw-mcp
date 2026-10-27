@@ -1,0 +1,81 @@
+# Native CI for opendaw-mcp.
+#
+# Why this file exists: without .gitlab-ci.yml GitLab ran Auto DevOps on every
+# push -- six heavy jobs (secret_detection, semgrep-sast, container_scanning,
+# code_quality, test, build) that died with `ci_quota_exceeded` before a single
+# line of project code ran. A repo-level .gitlab-ci.yml takes precedence over
+# Auto DevOps, so the pipeline runs the real gate instead.
+#
+# It mirrors .github/workflows/ci.yml. The GitHub matrix fans out over
+# 3.10/3.11/3.12; here it is collapsed to ONE Python (3.12) to conserve minutes
+# -- widen `parallel:matrix` below once the quota allows.
+#
+# The repo's own Makefile `gate` target is the same set of checks (issue #80:
+# GitHub Actions are disabled account-wide, so the Makefile gate is the only
+# enforcement that exists).
+#
+# Two jobs because the checks need two different runtimes: the DSP scripts are
+# validated with `node -c`, the rest is Python. node:* images ship no python3
+# and python:*-slim ships no node, so splitting keeps both images minimal
+# instead of building a fat all-in-one image.
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+default:
+  # Run on the self-managed station runner instead of the shared GitLab.com
+  # runners: without a tag the job was picked up by the instance runners and
+  # died with `ci_quota_exceeded` before it ever started.
+  tags: [station]
+  interruptible: true
+  cache:
+    key:
+      files: [pyproject.toml]
+    paths: [.cache/pip]
+
+gate:python:
+  image: python:3.12-slim
+  script:
+    # Node for the three DSP syntax tests (tests/test_utils.py runs
+    # `node -c scripts/*.js`). The slim image has no node and no apt index,
+    # so node comes from the official tarball -- no packages, no CA bundle,
+    # just one file over the proxy.
+    - |
+      NODE_VER=22.20.0
+      python3 -c "import urllib.request; urllib.request.urlretrieve('https://nodejs.org/dist/v${NODE_VER}/node-v${NODE_VER}-linux-x64.tar.gz', '/tmp/node.tar.gz')"
+      tar -xzf /tmp/node.tar.gz -C /opt
+      export PATH="/opt/node-v${NODE_VER}-linux-x64/bin:$PATH"
+      node --version
+    # The repo's own dependency set: `mcp>=1.27,<2`, `playwright`, `mido` and
+    # the dev extras (pytest, ruff, numpy, scipy, pyloudnorm). Installing the
+    # extras is the contract -- a hand-written list silently misses a runtime
+    # import (it did: `mido`).
+    - pip install --cache-dir .cache/pip -e ".[dev]"
+    # Python syntax check
+    - python -m py_compile server.py
+    # Check for hardcoded paths
+    - |
+      if grep -rn "/home/" server.py opendaw_mcp/ --include="*.py"; then
+        echo "Found hardcoded /home/ paths!"
+        exit 1
+      fi
+      echo "No hardcoded paths found"
+    # Smoke test -- server imports and tool registry
+    - python scripts/check_tool_registry.py
+    # Smoke test -- assistant offline logic
+    - python assistant.py --selftest
+    # Run unit tests
+    - python -m pytest tests/ -q --tb=short -rfE
+
+gate:dsp:
+  image: node:22-bookworm
+  script:
+    # Validate DSP scripts exist and syntax
+    - |
+      for f in $(find scripts -name '*.js'); do
+        test -f "$f" || { echo "Missing: $f"; exit 1; }
+        node -c "$f" || { echo "Syntax error in $f"; exit 1; }
+      done
+      echo "All DSP scripts present and valid"
