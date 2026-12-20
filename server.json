@@ -1,6 +1,6 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.ameobius-ai/opendaw-mcp",
+  "name": "io.github.secwork-hub/opendaw-mcp",
   "title": "openDAW MCP",
   "description": "557 MCP tools (39 in the default lite mode) for agent-native control of openDAW — instruments/effects, scriptable DSP, stem splitting, preset management, offline render",
   "version": "1.391.0",
