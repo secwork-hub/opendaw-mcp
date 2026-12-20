@@ -22,7 +22,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "playwright>=1.40",
+    "playwright>=1.66.0",
     "mcp>=1.27,<2",
     "uvicorn>=0.20",
     "mido>=1.3",
