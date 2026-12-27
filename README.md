@@ -155,3 +155,9 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for internals and [TOOL_CATALOG.md](TOOL_
 ## License
 
 Apache-2.0 — see [LICENSE](LICENSE).
+
+## Related Zero-Dependency Tools
+
+- [audio-pack-qc](https://github.com/secwork-hub/audio-pack-qc) — Zero-dependency Rust CLI & GitHub Action for offline WAV BS.1770-4 LUFS, true peak & cover release pack QC.
+- [mcp-budget](https://github.com/secwork-hub/mcp-budget) — Zero-dependency Rust CLI & GitHub Action auditing MCP, Skills, and Rules token budgets (`--format github`, `--format html`, redacted secret checks).
+- [anti-slop-kit](https://github.com/secwork-hub/anti-slop-kit) — Controlled-language writing skills & deterministic prose linters.
